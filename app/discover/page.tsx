@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "@/app/Logo";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -454,10 +455,7 @@ export default function Discover() {
       <header className="sticky top-0 z-20 ek-rich-bar">
         <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gold-600 text-purple-900 flex items-center justify-center font-bold text-sm">
-              EK
-            </div>
-            <span className="text-base font-bold text-white tracking-wide">ExKey</span>
+            <Logo tone="dark" />
           </Link>
           <div className="flex items-center gap-2">
             <NotificationBell tone="dark" />

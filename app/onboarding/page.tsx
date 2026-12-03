@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "@/app/Logo";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -608,10 +609,7 @@ export default function Onboarding() {
       <main className="min-h-screen bg-purple-50 px-4 py-6">
         <div className="max-w-md mx-auto">
           <Link href="/" className="flex items-center gap-2 mb-8 w-fit">
-            <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold text-purple-900">ExKey</span>
+            <Logo tone="light" />
           </Link>
           <div className="bg-white rounded-2xl border border-purple-100 p-6 shadow-sm">
             <div className="w-14 h-14 rounded-2xl ek-rich-sm mb-4 flex items-center justify-center">
@@ -679,10 +677,7 @@ export default function Onboarding() {
       <div className="max-w-md mx-auto">
         <div className="flex items-center justify-between mb-6">
           <Link href="/" className="flex items-center gap-2 w-fit">
-            <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold text-purple-900">ExKey</span>
+            <Logo tone="light" />
           </Link>
           {editMode && (
             <button onClick={() => router.push("/member")} className="text-sm text-gray-500 underline">

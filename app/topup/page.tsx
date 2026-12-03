@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "@/app/Logo";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -114,10 +115,7 @@ export default function Topup() {
       <div className="max-w-md mx-auto">
         <div className="flex items-center justify-between mb-6">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold text-purple-900">ExKey</span>
+            <Logo tone="light" />
           </Link>
           <button onClick={() => router.push("/member")} className="text-sm text-gray-500 underline">
             回會員專區

@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "@/app/Logo";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
@@ -52,10 +53,7 @@ export default function ResetPassword() {
     <main className="min-h-screen bg-purple-50 px-4 py-6 flex items-center">
       <div className="max-w-md mx-auto w-full">
         <div className="flex items-center gap-2 mb-8 justify-center">
-          <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-            EK
-          </div>
-          <span className="text-lg font-bold text-purple-900">ExKey</span>
+          <Logo tone="light" height={64} full />
         </div>
 
         <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">

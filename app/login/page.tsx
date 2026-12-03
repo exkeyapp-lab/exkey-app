@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "@/app/Logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -153,10 +154,7 @@ export default function Login() {
       <div className="max-w-md mx-auto w-full">
         <div className="flex justify-center mb-8">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold text-purple-900">ExKey</span>
+            <Logo tone="light" height={64} full />
           </Link>
         </div>
 

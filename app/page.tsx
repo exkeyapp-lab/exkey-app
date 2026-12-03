@@ -1,3 +1,4 @@
+import Logo from "@/app/Logo";
 import Link from "next/link";
 
 // 首頁。名詞依《ExKey 品牌知識庫與名詞統一定義》：
@@ -34,10 +35,8 @@ export default function Home() {
       <section className="bg-purple-900 text-white border-b-4 border-gold-600">
         <div className="max-w-5xl mx-auto px-5 pt-5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 bg-gold-600 text-purple-900 flex items-center justify-center font-extrabold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold tracking-wide">ExKey 關鍵人脈</span>
+            <Logo tone="dark" height={34} />
+            <span className="text-base font-bold tracking-wide">關鍵人脈</span>
           </div>
           <Link href="/login" className="text-sm border border-white/40 px-4 py-2 hover:bg-white/10">
             會員登入

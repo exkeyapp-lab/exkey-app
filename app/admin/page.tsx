@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "@/app/Logo";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -340,10 +341,8 @@ export default function Admin() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-purple-900 rounded-full flex items-center justify-center text-gold-400 font-bold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold text-purple-900">ExKey 管理後台</span>
+            <Logo tone="light" />
+            <span className="text-lg font-bold text-purple-900">管理後台</span>
           </Link>
           <div className="flex items-center gap-3">
             {myEmail && <span className="text-xs text-gray-400">{myEmail}</span>}

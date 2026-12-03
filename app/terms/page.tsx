@@ -1,3 +1,4 @@
+import Logo from "@/app/Logo";
 import Link from "next/link";
 
 export const metadata = {
@@ -19,10 +20,7 @@ export default function Terms() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-              EK
-            </div>
-            <span className="text-lg font-bold text-purple-900">ExKey</span>
+            <Logo tone="light" />
           </Link>
           <Link href="/login" className="text-sm text-gray-500 underline">
             會員登入

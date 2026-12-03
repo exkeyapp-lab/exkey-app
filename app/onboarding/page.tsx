@@ -328,7 +328,7 @@ export default function Onboarding() {
     setEditMode(true);
   }
 
-  // 步驟序列：編輯模式只改基本資料（人脈案件在會員專區另外管理）；
+  // 步驟序列：編輯模式只改基本資料（人脈資料在會員專區另外管理）；
   // 註冊時依「是否要填介紹人脈」決定要不要走介紹側的四步
   // 找人脈、介紹人脈填其中一種就能媒合，所以介紹人脈可以先跳過
   const steps: StepKey[] = editMode
@@ -363,7 +363,7 @@ export default function Onboarding() {
   }
 
   // 把表單資料整理成要存進 profiles 的欄位
-  // （舊的單筆條件欄位照存一份，正式的媒合條件是建檔後另外寫進人脈案件表）
+  // （舊的單筆條件欄位照存一份，正式的媒合條件是建檔後另外寫進人脈資料表）
   function buildPayload(d: OnboardingData) {
     const seekDepartments = mergedDepartments(d.seek);
     const offerDepartments = d.hasOffer ? mergedDepartments(d.offer) : [];
@@ -418,7 +418,7 @@ export default function Onboarding() {
       return;
     }
 
-    // 媒合條件寫進人脈案件表：找人脈一筆，有填介紹人脈再一筆
+    // 媒合條件寫進人脈資料表：找人脈一筆，有填介紹人脈再一筆
     try {
       await supabase.rpc("save_entry", { p: sideToPayload("seek", d.seek) });
       if (d.hasOffer) await supabase.rpc("save_entry", { p: sideToPayload("offer", d.offer) });
@@ -701,7 +701,7 @@ export default function Onboarding() {
           <div className="ek-rich text-white rounded-2xl p-4 mb-5 overflow-hidden">
             <div className="text-xs text-purple-100 mb-1">你是透過朋友的邀請連結來的</div>
             <div className="text-sm leading-relaxed">
-              ExKey 幫業務與廠商自動媒合想認識的關鍵人脈，媒合後才取得聯絡方式。完成註冊，你和邀請你的朋友各得{" "}
+              ExKey 幫業務與廠商自動媒合想認識的關鍵人，媒合後才取得聯絡方式。完成註冊，你和邀請你的朋友各得{" "}
               <span className="font-bold text-gold-400">5 點</span>。推薦碼已自動帶入：
               <span className="font-bold tracking-widest text-gold-400 ml-1">{referralCode}</span>
             </div>
@@ -798,7 +798,7 @@ export default function Onboarding() {
         {step === "seek_industry" && (
           <DimensionPicker
             title="你想找的產業？"
-            subtitle="想認識哪些產業的關鍵人脈？選「不限」會配到所有產業"
+            subtitle="想認識哪些產業的關鍵人？選「不限」等於所有產業"
             options={INDUSTRIES}
             selected={data.seek.industries}
             onToggle={(v) => toggleSeek("industries", v)}
@@ -809,7 +809,7 @@ export default function Onboarding() {
         {step === "seek_region" && (
           <DimensionPicker
             title="你想找的地區？"
-            subtitle="想認識哪些地區的關鍵人脈？選「不限」會配到所有地區"
+            subtitle="想認識哪些地區的關鍵人？選「不限」等於所有地區"
             options={REGIONS}
             selected={data.seek.regions}
             onToggle={(v) => toggleSeek("regions", v)}
@@ -820,7 +820,7 @@ export default function Onboarding() {
         {step === "seek_department" && (
           <DimensionPicker
             title="你想找的部門？"
-            subtitle="想認識對方公司裡的哪個部門？選「不限」會配到所有部門"
+            subtitle="想認識對方公司裡的哪個部門？選「不限」等於所有部門"
             options={DEPARTMENTS}
             selected={data.seek.departments}
             onToggle={(v) => toggleSeek("departments", v)}
@@ -842,7 +842,7 @@ export default function Onboarding() {
         {step === "seek_level" && (
           <LevelPicker
             title="你想找的層級？"
-            subtitle="想認識哪個層級的關鍵人脈？選了之後，該層級以上都算符合"
+            subtitle="想認識哪個層級的關鍵人？選了之後，該層級以上都算符合"
             level={data.seek.level}
             onSelect={(v) => setData((p) => ({ ...p, seek: { ...p.seek, level: v } }))}
             extra={
@@ -860,7 +860,7 @@ export default function Onboarding() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900 mb-1">介紹人脈：你能介紹誰？</h1>
             <p className="text-sm text-gray-500 mb-4">
-              說明你認識哪一類的關鍵人脈。不用寫對方的名字，選產業、地區、部門、層級就好
+              說明你認識哪一類的關鍵人。不用寫對方的名字，選產業、地區、部門、層級就好
             </p>
             <div className="bg-gold-50 border border-gold-100 rounded-xl p-4 text-sm text-gray-700 leading-relaxed mb-5">
               有填介紹人脈，正在找這類人脈的會員就會連到你，你被找到的機會多一個方向。
@@ -876,7 +876,7 @@ export default function Onboarding() {
                 }}
                 className="w-full bg-gold-600 text-purple-900 font-semibold py-3.5 rounded-xl shadow-sm"
               >
-                好，填介紹人脈 →
+                好，填介紹人脈
               </button>
               <button
                 onClick={() => {
@@ -894,7 +894,7 @@ export default function Onboarding() {
         {step === "offer_industry" && (
           <DimensionPicker
             title="你能介紹的產業？"
-            subtitle="你認識的關鍵人脈屬於哪些產業？不確定就選「不限」"
+            subtitle="你認識的關鍵人屬於哪些產業？不確定就選「不限」"
             options={INDUSTRIES}
             selected={data.offer.industries}
             onToggle={(v) => toggleOffer("industries", v)}
@@ -905,7 +905,7 @@ export default function Onboarding() {
         {step === "offer_region" && (
           <DimensionPicker
             title="你能介紹的地區？"
-            subtitle="你認識的關鍵人脈在哪些地區？不確定就選「不限」"
+            subtitle="你認識的關鍵人在哪些地區？不確定就選「不限」"
             options={REGIONS}
             selected={data.offer.regions}
             onToggle={(v) => toggleOffer("regions", v)}
@@ -916,7 +916,7 @@ export default function Onboarding() {
         {step === "offer_department" && (
           <DimensionPicker
             title="你能介紹的部門？"
-            subtitle="你認識的關鍵人脈在對方公司的哪個部門？不確定就選「不限」"
+            subtitle="你認識的關鍵人在對方公司的哪個部門？不確定就選「不限」"
             options={DEPARTMENTS}
             selected={data.offer.departments}
             onToggle={(v) => toggleOffer("departments", v)}
@@ -938,7 +938,7 @@ export default function Onboarding() {
         {step === "offer_level" && (
           <LevelPicker
             title="你能介紹的層級？"
-            subtitle="你認識的關鍵人脈層級大概到哪？不確定就選「不限」"
+            subtitle="你認識的關鍵人層級大概到哪？不確定就選「不限」"
             level={data.offer.level}
             onSelect={(v) => setData((p) => ({ ...p, offer: { ...p.offer, level: v } }))}
             extra={
@@ -955,7 +955,7 @@ export default function Onboarding() {
         {step === "line_id" && (
           <div>
             <div className="inline-block bg-gold-100 text-gold-900 text-xs px-3 py-1 rounded-full mb-3">
-              {editMode ? "最後確認" : "✨ 最後一步"}
+              {editMode ? "最後確認" : "最後一步"}
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-1">留下聯絡方式</h1>
             <p className="text-sm text-gray-500 mb-6">對方按下「立即連繫」後，可以透過 LINE 聯繫你</p>
@@ -1070,8 +1070,8 @@ export default function Onboarding() {
                   : editMode
                   ? "儲存變更"
                   : userId
-                  ? "建立檔案，馬上開始自動媒合 →"
-                  : "建立帳號並完成建檔 →"}
+                  ? "建立檔案，開始自動媒合"
+                  : "建立帳號並完成建檔"}
               </button>
             ) : (
               <button

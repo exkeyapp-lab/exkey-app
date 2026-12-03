@@ -54,7 +54,7 @@ interface ReferralRow {
   awarded: boolean;
 }
 
-// 後台人脈資料：資料庫回來的一筆案件
+// 後台人脈資料：資料庫回來的一筆人脈資料
 interface AdminEntry {
   profile_id: string;
   name: string | null;
@@ -83,7 +83,7 @@ interface AdminProfile {
   points: number | null;
   created_at: string;
 }
-// 和某一位會員連上的筆數
+// 和某一位會員媒合的筆數
 interface PartnerCount {
   profile_id: string;
   name: string;
@@ -100,8 +100,8 @@ interface MemberDetail {
   entries: NetworkEntry[];
   seekCount: number; // 找人脈展開後的筆數
   offerCount: number; // 介紹人脈展開後的筆數
-  partners: PartnerCount[]; // 和哪些會員連上、各幾筆
-  matchedTotal: number; // 連上的總筆數
+  partners: PartnerCount[]; // 和哪些會員媒合、各幾筆
+  matchedTotal: number; // 媒合的總筆數
   bio?: string | null;
   role?: string | null;
   line_id?: string | null;
@@ -127,7 +127,7 @@ function toEntry(e: AdminEntry): NetworkEntry {
   };
 }
 
-// 把案件依會員分組，算出每位會員自己的筆數，以及和其他「媒合中」會員連上的筆數
+// 把人脈資料依會員分組，算出每位會員自己的筆數，以及和其他「媒合中」會員媒合的筆數
 function buildMembers(list: AdminEntry[], profiles: AdminProfile[] | null): MemberDetail[] {
   const map = new Map<string, MemberDetail>();
   const blank = (id: string, name: string | null, company: string | null, email: string | null, active: boolean): MemberDetail => ({
@@ -143,7 +143,7 @@ function buildMembers(list: AdminEntry[], profiles: AdminProfile[] | null): Memb
     matchedTotal: 0,
   });
 
-  // 有基本資料函式時，沒填案件的會員也列出來
+  // 有基本資料函式時，沒填人脈資料的會員也列出來
   (profiles || []).forEach((p) => {
     const m = blank(p.profile_id, p.name, p.company, p.email, p.is_active);
     m.bio = p.bio;
@@ -247,7 +247,7 @@ export default function Admin() {
     }
     // 人脈明細（SQL 沒跑時不擋整頁）
     if (!ne.error && Array.isArray(ne.data)) {
-      // 會員基本資料函式還沒建（SQL 沒跑）時，清單只列有案件的會員
+      // 會員基本資料函式還沒建（SQL 沒跑）時，清單只列有人脈資料的會員
       setDetails(
         buildMembers(ne.data as AdminEntry[], !mp.error && Array.isArray(mp.data) ? (mp.data as AdminProfile[]) : null)
       );
@@ -534,7 +534,7 @@ export default function Admin() {
               <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
                 <div className="text-sm font-semibold text-gray-900 mb-1">會員資料與媒合筆數（{details.length} 位）</div>
                 <p className="text-[11px] text-gray-400 mb-3 leading-relaxed">
-                  從下拉清單選一位會員，看他的基本資料、填了幾筆、和其他會員連上幾筆。一筆 = 一個縣市 × 一個產業 × 一個部門 × 一個層級，四項都對得上才算連上
+                  從下拉清單選一位會員，看他的基本資料、填了幾筆、和其他會員媒合幾筆。一筆 = 一個地區 × 一個產業 × 一個部門 × 一個層級，四項都符合才算媒合一筆
                 </p>
                 {details.length === 0 ? (
                   <p className="text-xs text-gray-400">還沒有任何會員</p>
@@ -550,7 +550,7 @@ export default function Admin() {
                         <option key={m.profile_id} value={m.profile_id}>
                           {m.name}
                           {m.company ? `・${m.company}` : ""}
-                          {`（連上 ${m.matchedTotal.toLocaleString()} 筆）`}
+                          {`（媒合 ${m.matchedTotal.toLocaleString()} 筆）`}
                           {m.is_active ? "" : "［已停用］"}
                         </option>
                       ))}
@@ -614,22 +614,22 @@ export default function Admin() {
                               </div>
                               <div className="bg-white rounded-lg py-2">
                                 <div className="text-base font-bold text-purple-900">{m.matchedTotal.toLocaleString()}</div>
-                                <div className="text-[10px] text-gray-400 mt-0.5">媒合連上筆數</div>
+                                <div className="text-[10px] text-gray-400 mt-0.5">媒合筆數</div>
                               </div>
                             </div>
 
-                            {/* 和誰連上、各幾筆 */}
+                            {/* 和誰媒合、各幾筆 */}
                             <div className="mt-3">
                               <div className="text-[11px] font-semibold text-gray-500 mb-1">
-                                連上的會員（{m.partners.length} 位）
+                                媒合的會員（{m.partners.length} 位）
                               </div>
                               {m.partners.length === 0 ? (
                                 <p className="text-xs text-gray-400">
                                   {!m.is_active
                                     ? "已停用的會員不參與媒合"
                                     : m.entries.length === 0
-                                    ? "這位會員還沒有建立任何案件，不會出現在別人的媒合名單裡"
-                                    : "目前沒有和任何會員連上"}
+                                    ? "這位會員還沒有登錄任何人脈資料，不會出現在別人的自動媒合名單裡"
+                                    : "目前沒有和任何會員媒合"}
                                 </p>
                               ) : (
                                 <div className="space-y-1">
@@ -648,10 +648,10 @@ export default function Admin() {
                               )}
                             </div>
 
-                            {/* 他填了什麼（一筆案件一行，不展開） */}
+                            {/* 他填了什麼（一筆人脈資料一行，不展開） */}
                             {m.entries.length > 0 && (
                               <div className="mt-3">
-                                <div className="text-[11px] font-semibold text-gray-500 mb-1">他填的案件（{m.entries.length} 筆）</div>
+                                <div className="text-[11px] font-semibold text-gray-500 mb-1">他登錄的人脈資料（{m.entries.length} 筆）</div>
                                 <div className="space-y-1">
                                   {m.entries.map((e) => (
                                     <div key={e.id} className="text-xs bg-white rounded-lg px-2.5 py-1.5 leading-relaxed">

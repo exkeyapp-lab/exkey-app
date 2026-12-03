@@ -6,13 +6,15 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import NotificationBell from "../NotificationBell";
 import { PUBLIC_PROFILE_COLUMNS, ENTRY_COLUMNS, type PublicProfile, type NetworkEntry } from "@/lib/types";
-import { matchAll, totalCount, sliceRows, type Axes } from "@/lib/match";
+import { matchAll, totalCount, sliceRows, entrySummary, entryCount, type Axes, type DetailRow } from "@/lib/match";
 
 // ==================== 媒合 ====================
-// 沒有符合度，只有連上幾筆。兩個方向都算：
-//   toMe   = 我的找人脈 × 對方的介紹人脈（他能介紹我要找的）
-//   fromMe = 對方的找人脈 × 我的介紹人脈（他在找我能介紹的）
-// 只要其中一邊有連上就會出現在名單裡，所以只填找人脈或只填介紹人脈的人都找得到人。
+// 名詞依《ExKey 品牌知識庫與名詞統一定義》：
+//   關鍵夥伴 = 有一個方向媒合的會員；超級夥伴 = 兩個方向都媒合（交叉媒合）
+// 兩個方向：
+//   toMe   = 我的找人脈 × 對方的介紹人脈
+//   fromMe = 對方的找人脈 × 我的介紹人脈
+// 只要其中一個方向有媒合就會出現在名單裡。
 
 type Recommendation = PublicProfile & {
   toMe: Axes[];
@@ -20,7 +22,9 @@ type Recommendation = PublicProfile & {
   toMeCount: number;
   fromMeCount: number;
   mutual: boolean;
-  notes: string[];
+  // 對方自己登錄的人脈資料（詳細資料用）
+  seeks: NetworkEntry[];
+  offers: NetworkEntry[];
 };
 
 const LIST_LIMIT = 30;
@@ -43,9 +47,9 @@ function buildInviteMessage(senderName: string, code: string, link: string): str
   return [
     `${senderName} 邀請你加入 ExKey 關鍵人脈`,
     "",
-    "ExKey 是一個讓業務與廠商互相介紹人脈的平台：依產業、地區、部門、層級自動媒合你想認識的關鍵人脈，媒合後才取得聯絡方式。",
+    "ExKey 是一個讓業務與廠商互相介紹人脈的平台：依產業、地區、部門、層級自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。",
     "",
-    `用我的推薦碼註冊，我們各得 5 點信用點數（可用來連繫關鍵人脈）`,
+    `用我的推薦碼註冊，我們各得 5 點信用點數（可用來連繫關鍵夥伴）`,
     `推薦碼：${code}`,
     "",
     "註冊連結（推薦碼會自動帶入）：",
@@ -110,7 +114,35 @@ function InviteTextPanel({ text, onClose }: { text: string; onClose: () => void 
 
 // ==================== 視覺元件 ====================
 
-// 一個方向連上的筆數，點開可以一筆一筆看
+function roleLabel(r: string): string {
+  return r === "sales" ? "業務" : r === "vendor" ? "廠商" : "業務 ＋ 廠商";
+}
+
+// 存摺列：一筆一筆列出地區、產業、部門、層級
+function Ledger({ rows }: { rows: DetailRow[] }) {
+  return (
+    <div className="ek-ledger">
+      <div className="ek-ledger-head">
+        <span>筆</span>
+        <span>地區</span>
+        <span>產業</span>
+        <span>部門</span>
+        <span>層級</span>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="ek-ledger-row">
+          <span>{i + 1}</span>
+          <span>{r.region}</span>
+          <span>{r.industry}</span>
+          <span>{r.department}</span>
+          <span>{r.level}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 一個方向媒合的筆數，點開可以一筆一筆看
 function MatchBlock({
   title,
   tone,
@@ -126,49 +158,100 @@ function MatchBlock({
 }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(ROW_PAGE);
-  const bar = tone === "offer" ? "bg-purple-600" : "bg-gold-600";
-  const titleColor = tone === "offer" ? "text-purple-600" : "text-gold-900";
+  const edge = tone === "offer" ? "border-purple-600" : "border-gold-600";
   const rows = open ? sliceRows(list, 0, shown) : [];
   return (
-    <div className="flex gap-3">
-      <div className={`w-1 rounded-full shrink-0 ${bar}`} />
-      <div className="flex-1 min-w-0">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className={`text-[11px] font-semibold ${titleColor}`}>{title}</div>
-          {count > 0 && (
-            <button onClick={() => setOpen((v) => !v)} className="text-[11px] text-gray-500 underline shrink-0">
-              {open ? "收合" : "看明細"}
+    <div className={`border-l-4 pl-3 ${edge}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="text-[13px] text-gray-700 leading-snug">{title}</div>
+        {count > 0 ? (
+          <div className="shrink-0 text-sm text-gray-500">
+            <span className="ek-figure text-xl text-purple-900">{count.toLocaleString()}</span> 筆
+          </div>
+        ) : (
+          <div className="shrink-0 text-xs text-gray-400">{emptyText}</div>
+        )}
+      </div>
+      {count > 0 && (
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="mt-1 text-xs text-purple-600 underline underline-offset-2"
+        >
+          {open ? "收合" : "一筆一筆看"}
+        </button>
+      )}
+      {open && (
+        <div className="mt-2">
+          <Ledger rows={rows} />
+          {shown < count && (
+            <button
+              onClick={() => setShown((n) => n + ROW_PAGE * 5)}
+              className="mt-2 text-xs text-purple-600 underline underline-offset-2"
+            >
+              再顯示 {Math.min(100, count - shown).toLocaleString()} 筆（共 {count.toLocaleString()} 筆）
             </button>
           )}
         </div>
-        {count > 0 ? (
-          <div className="text-sm text-gray-900 mt-0.5">
-            連上 <span className="text-lg font-bold text-purple-900">{count.toLocaleString()}</span> 筆
-          </div>
-        ) : (
-          <div className="text-xs text-gray-400 mt-1">{emptyText}</div>
-        )}
-        {open && (
-          <div className="mt-2 bg-purple-50/60 rounded-xl p-2.5">
-            <div className="space-y-1">
-              {rows.map((r, i) => (
-                <div key={i} className="text-xs text-gray-700 leading-relaxed">
-                  <span className="text-gray-400 mr-1.5">{i + 1}.</span>
-                  {r.region}・{r.industry}・{r.department}・{r.level}
-                </div>
-              ))}
-            </div>
-            {shown < count && (
-              <button
-                onClick={() => setShown((n) => n + ROW_PAGE * 5)}
-                className="mt-2 text-[11px] text-purple-600 underline"
-              >
-                再顯示 {Math.min(100, count - shown).toLocaleString()} 筆（共 {count.toLocaleString()} 筆）
-              </button>
-            )}
-          </div>
-        )}
+      )}
+    </div>
+  );
+}
+
+// 對方的詳細資料：自我介紹＋他登錄的每一筆找人脈、介紹人脈與補充說明。
+// 聯絡方式（LINE ID）不在這裡，要按「立即連繫」才取得。
+function EntryLines({ label, list, tone }: { label: string; list: NetworkEntry[]; tone: "offer" | "seek" }) {
+  const head = tone === "offer" ? "bg-purple-900 text-white" : "bg-gold-600 text-purple-900";
+  return (
+    <div>
+      <div className={`flex items-baseline justify-between px-3 py-1.5 text-xs font-semibold ${head}`}>
+        <span>{label}</span>
+        <span>{list.reduce((n, e) => n + entryCount(e), 0).toLocaleString()} 筆</span>
       </div>
+      {list.length === 0 ? (
+        <div className="px-3 py-3 text-xs text-gray-400 border border-t-0 border-purple-100 bg-white">
+          他還沒有登錄{label.replace("他的", "").replace("資料庫", "")}
+        </div>
+      ) : (
+        <ol className="border border-t-0 border-purple-100 bg-white divide-y divide-dashed divide-purple-100">
+          {list.map((e, i) => (
+            <li key={e.id} className="px-3 py-2.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="text-[13px] text-gray-900 leading-relaxed">
+                  <span className="text-gray-400 mr-1.5">{i + 1}.</span>
+                  {entrySummary(e)}
+                </div>
+                <div className="shrink-0 text-[11px] text-gray-500">{entryCount(e).toLocaleString()} 筆</div>
+              </div>
+              {e.note && e.note.trim() && (
+                <p className="mt-1.5 text-xs text-gray-600 leading-relaxed border-l-2 border-gold-400 pl-2 whitespace-pre-wrap">
+                  {e.note.trim()}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function MemberDetail({ p }: { p: Recommendation }) {
+  return (
+    <div className="mt-3 bg-purple-50 border border-purple-100 p-3 space-y-3">
+      <dl className="grid grid-cols-[4.5em_1fr] gap-y-1.5 text-[13px]">
+        <dt className="text-gray-500">身份</dt>
+        <dd className="text-gray-900">{roleLabel(p.role)}</dd>
+        <dt className="text-gray-500">公司</dt>
+        <dd className="text-gray-900">{p.company || "未填寫"}</dd>
+        <dt className="text-gray-500">自我介紹</dt>
+        <dd className="text-gray-900 leading-relaxed whitespace-pre-wrap">{p.bio || "未填寫"}</dd>
+      </dl>
+      <EntryLines label="他的找人脈資料庫" list={p.seeks} tone="seek" />
+      <EntryLines label="他的介紹人脈資料庫" list={p.offers} tone="offer" />
+      <p className="text-[11px] text-gray-500 leading-relaxed">
+        沒選的條件算全部，所以登錄一次可以展開成很多筆。聯絡方式要按「立即連繫」才會顯示。
+      </p>
     </div>
   );
 }
@@ -210,6 +293,7 @@ export default function Discover() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [inviteFallback, setInviteFallback] = useState<string | null>(null);
   const [hasEntries, setHasEntries] = useState(true);
+  const [detailOpen, setDetailOpen] = useState<Record<string, boolean>>({});
 
   async function refreshWallet() {
     const { data } = await supabase.rpc("get_my_wallet");
@@ -226,7 +310,7 @@ export default function Discover() {
       }
       const uid = userData.user.id;
 
-      // 讀取自己的檔案（基本資料）與自己的人脈案件
+      // 讀取自己的檔案（基本資料）與自己的人脈資料
       const { data: mine } = await supabase
         .from("profiles")
         .select(PUBLIC_PROFILE_COLUMNS)
@@ -253,7 +337,7 @@ export default function Discover() {
         } catch {}
       });
 
-      // 全站媒合中會員的基本資料 ＋ 所有人脈案件（資料庫只會給看得見的檔案的案件）
+      // 全站媒合中會員的基本資料 ＋ 所有人脈資料（資料庫只會給看得見的檔案的資料）
       const [{ data: people, error: pErr }, { data: entries, error: eErr }] = await Promise.all([
         supabase.from("profiles").select(PUBLIC_PROFILE_COLUMNS).eq("is_active", true),
         supabase.from("network_entries").select(ENTRY_COLUMNS),
@@ -292,12 +376,8 @@ export default function Discover() {
           const fromMe = matchAll(theirSeeks, myOffers);
           const toMeCount = totalCount(toMe);
           const fromMeCount = totalCount(fromMe);
-          // 兩個方向都沒連上的人不列出來
+          // 兩個方向都沒有媒合的人不列出來
           if (toMeCount + fromMeCount === 0) return null;
-
-          const notes = Array.from(
-            new Set(theirs.map((e) => (e.note || "").trim()).filter((n) => n.length > 0))
-          ).slice(0, 3);
 
           return {
             ...p,
@@ -306,11 +386,12 @@ export default function Discover() {
             toMeCount,
             fromMeCount,
             mutual: toMeCount > 0 && fromMeCount > 0,
-            notes,
+            seeks: theirSeeks,
+            offers: theirOffers,
           } as Recommendation;
         })
         .filter((r): r is Recommendation => r !== null)
-        // 兩邊都連上的（超級伙伴）排前面，再依連上的總筆數
+        // 交叉媒合的（超級夥伴）排前面，再依媒合的總筆數
         .sort(
           (a, b) =>
             Number(b.mutual) - Number(a.mutual) ||
@@ -366,7 +447,6 @@ export default function Discover() {
     } catch {}
   }
 
-  const roleLabel = (r: string) => (r === "sales" ? "業務" : r === "vendor" ? "廠商" : "業務 ＋ 廠商");
 
   return (
     <main className="min-h-screen bg-purple-50 pb-12">
@@ -409,7 +489,7 @@ export default function Discover() {
             {loading
               ? "正在比對全站人脈條件..."
               : recommendations.length > 0
-              ? `和你的人脈案件連得上的有 ${recommendations.length} 位`
+              ? `自動媒合到 ${recommendations.length} 位關鍵夥伴`
               : "依你的找人脈、介紹人脈比對"}
           </p>
         </div>
@@ -470,14 +550,14 @@ export default function Discover() {
           </div>
         )}
 
-        {/* 一筆案件都沒有 */}
+        {/* 一筆人脈資料都沒有 */}
         {!loading && !noProfile && !hasEntries && (
           <div className="bg-white rounded-2xl border border-gold-100 p-7 shadow-sm text-center mb-4">
-            <p className="text-base font-semibold text-purple-900 mb-1">你還沒有任何人脈案件</p>
+            <p className="text-base font-semibold text-purple-900 mb-1">你的人脈資料庫還是空的</p>
             <p className="text-sm text-gray-500 mb-5 leading-relaxed">
               找人脈或介紹人脈，先填其中一種就可以開始媒合。
               <br />
-              兩種都填，連得上的人會更多
+              兩種都填，才有機會交叉媒合成為超級夥伴
             </p>
             <div className="flex gap-2">
               <button
@@ -496,7 +576,7 @@ export default function Discover() {
           </div>
         )}
 
-        {/* 沒有人連得上 */}
+        {/* 沒有媒合 */}
         {!loading && !noProfile && hasEntries && recommendations.length === 0 && (
           <div className="bg-white rounded-2xl border border-purple-100 p-7 shadow-sm text-center">
             <div className="w-14 h-14 rounded-2xl bg-purple-100 mx-auto mb-4 flex items-center justify-center">
@@ -505,17 +585,17 @@ export default function Discover() {
                 <path d="M20 20l-3.5-3.5" />
               </svg>
             </div>
-            <p className="text-base font-semibold text-purple-900 mb-1">目前還沒有連得上的關鍵人脈</p>
+            <p className="text-base font-semibold text-purple-900 mb-1">目前還沒有媒合到關鍵夥伴</p>
             <p className="text-sm text-gray-500 mb-5 leading-relaxed">
               平台還在累積人脈中。
               <br />
-              把案件的條件放寬（不確定的項目選不限），或多加幾筆案件
+              把條件放寬（不確定的項目選不限），或多登錄幾筆人脈資料
             </p>
             <button
               onClick={() => router.push("/member")}
               className="w-full border border-purple-600 text-purple-600 font-semibold py-3 rounded-xl"
             >
-              調整我的人脈案件
+              調整我的人脈資料庫
             </button>
           </div>
         )}
@@ -535,7 +615,7 @@ export default function Discover() {
               >
                 {top && (
                   <div className="bg-gold-600 text-purple-900 text-[11px] font-bold tracking-wide px-4 py-1.5">
-                    最符合你條件的一位
+                    媒合筆數最多的一位
                   </div>
                 )}
 
@@ -557,52 +637,52 @@ export default function Discover() {
                             已驗證
                           </span>
                         )}
-                        {p.mutual && (
-                          <span className="text-[11px] bg-purple-600 text-white px-2 py-0.5 rounded-full font-medium">
-                            超級伙伴
-                          </span>
+                        {p.mutual ? (
+                          <span className="ek-seal">超級夥伴</span>
+                        ) : (
+                          <span className="ek-tag">關鍵夥伴</span>
                         )}
                       </div>
                     </div>
                     <div className="shrink-0 text-center">
-                      <div className="text-2xl font-bold text-purple-900 leading-none">
+                      <div className="text-[11px] text-gray-500 mb-1">媒合</div>
+                      <div className="ek-figure text-3xl text-purple-900">
                         {(p.toMeCount + p.fromMeCount).toLocaleString()}
                       </div>
-                      <div className="text-[10px] text-gray-400 mt-1">筆連上</div>
+                      <div className="text-[11px] text-gray-500 mt-1">筆</div>
                     </div>
                   </div>
 
                   {/* 自我介紹 */}
-                  {p.bio && <p className="mt-4 text-sm text-gray-600 leading-relaxed">{p.bio}</p>}
+                  {p.bio && <p className="mt-4 text-sm text-gray-600 leading-relaxed line-clamp-2">{p.bio}</p>}
 
-                  {/* 兩個方向各連上幾筆 */}
+                  {/* 兩個方向各媒合幾筆 */}
                   <div className="mt-4 space-y-4">
                     <MatchBlock
-                      title="他能介紹你要找的"
+                      title="他的介紹人脈符合你的找人脈"
                       tone="offer"
                       list={p.toMe}
                       count={p.toMeCount}
-                      emptyText="這個方向沒有連上"
+                      emptyText="沒有媒合"
                     />
                     <MatchBlock
-                      title="他在找你能介紹的"
+                      title="他的找人脈符合你的介紹人脈"
                       tone="seek"
                       list={p.fromMe}
                       count={p.fromMeCount}
-                      emptyText="這個方向沒有連上"
+                      emptyText="沒有媒合"
                     />
                   </div>
 
-                  {/* 對方在案件裡寫的補充說明 */}
-                  {p.notes.length > 0 && (
-                    <div className="mt-3 space-y-1">
-                      {p.notes.map((n, i) => (
-                        <p key={i} className="text-xs text-gray-500 leading-relaxed">
-                          「{n}」
-                        </p>
-                      ))}
-                    </div>
-                  )}
+                  {/* 對方的詳細資料 */}
+                  <button
+                    onClick={() => setDetailOpen((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}
+                    aria-expanded={!!detailOpen[p.id]}
+                    className="mt-4 w-full border border-purple-600 text-purple-600 text-sm font-semibold py-2.5"
+                  >
+                    {detailOpen[p.id] ? "收合詳細資料" : `看${p.name}的詳細資料`}
+                  </button>
+                  {detailOpen[p.id] && <MemberDetail p={p} />}
 
                   {/* 解鎖區 */}
                   <div className="mt-5">
@@ -627,7 +707,7 @@ export default function Discover() {
                               ，你目前有 <span className="font-bold text-purple-600">{points} 點</span>
                             </>
                           )}
-                          。連繫過的關鍵人脈之後免費查看，不重複扣點。
+                          。連繫過的關鍵夥伴之後免費查看，不重複扣點。
                         </p>
                         <div className="flex gap-2">
                           <button
@@ -674,7 +754,7 @@ export default function Discover() {
                         <p className="text-sm font-bold text-gold-900 mb-1">信用點數不足</p>
                         <p className="text-xs text-gray-600 mb-3 leading-relaxed">
                           連繫一位需 {UNLOCK_COST} 點。用一杯咖啡的錢，創造無限的機會：100 點 NT$500，可連繫 10
-                          位關鍵人脈。
+                          位關鍵夥伴。
                         </p>
                         <button
                           onClick={() => router.push("/member")}
@@ -719,9 +799,9 @@ export default function Discover() {
         {/* 底部說明 */}
         {!loading && recommendations.length > 0 && (
           <p className="text-center text-xs text-gray-400 mt-7 leading-relaxed">
-            一筆 = 一個縣市 × 一個產業 × 一個部門 × 一個層級，四項都對得上才算連上。
+            一筆 = 一個地區 × 一個產業 × 一個部門 × 一個層級，四項都符合才算媒合一筆。
             <br />
-            連上不代表對方的合作意願。連繫過的關鍵人脈可永久免費查看。
+            自動媒合是系統依條件比對的結果，不代表對方已同意合作。連繫過的關鍵夥伴可永久免費查看。
           </p>
         )}
       </div>

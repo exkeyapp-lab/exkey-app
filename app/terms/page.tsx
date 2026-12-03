@@ -120,7 +120,7 @@ export default function Terms() {
               <p>
                 <span className="font-semibold">3. 利用範圍：</span>
                 您的 LINE ID 僅於其他會員完成「立即連繫」程序後提供予該會員，不對未登入之訪客或未連繫之會員公開；
-                其餘檔案資訊於平台內供已登入會員瀏覽與配對。本平台不會將您的個人資料出售或提供予無關之第三人。
+                其餘檔案資訊於平台內供已登入會員瀏覽與自動媒合。本平台不會將您的個人資料出售或提供予無關之第三人。
               </p>
               <p>
                 <span className="font-semibold">4. 資料處理之委託：</span>

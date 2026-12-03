@@ -19,7 +19,7 @@ import {
   kindLabel,
 } from "@/lib/types";
 
-// 一頁式的人脈案件編輯：新增或修改一筆「找人脈」或「介紹人脈」
+// 一頁式的人脈資料編輯：新增或修改一筆「找人脈」或「介紹人脈」
 // 網址：/entry?kind=seek（新增找人脈）、/entry?kind=offer（新增介紹人脈）、/entry?id=xxx（修改）
 
 function ChipGroup({
@@ -102,7 +102,7 @@ export default function EntryEditor() {
           .eq("id", id)
           .limit(1);
         if (err || !data || data.length === 0) {
-          setError("找不到這筆案件，可能已被刪除");
+          setError("找不到這筆人脈資料，可能已被刪除");
           setLoading(false);
           return;
         }
@@ -123,8 +123,8 @@ export default function EntryEditor() {
     setSaving(false);
     if (err) {
       if (err.message.includes("NO_PROFILE")) setError("請先完成基本資料建檔");
-      else if (err.message.includes("TOO_MANY")) setError("案件數已達上限（20 筆），請先刪除不用的");
-      else if (err.message.includes("NOT_FOUND")) setError("找不到這筆案件，可能已被刪除");
+      else if (err.message.includes("TOO_MANY")) setError("人脈資料已達上限（20 筆），請先刪除不用的");
+      else if (err.message.includes("NOT_FOUND")) setError("找不到這筆人脈資料，可能已被刪除");
       else setError("儲存失敗：" + err.message);
       return;
     }
@@ -133,7 +133,7 @@ export default function EntryEditor() {
 
   async function handleDelete() {
     if (!entryId) return;
-    if (!window.confirm("確定刪除這筆案件？刪除後就不會再依這筆條件媒合。")) return;
+    if (!window.confirm("確定刪除這筆人脈資料？刪除後就不會再依這筆條件自動媒合。")) return;
     setSaving(true);
     const { error: err } = await supabase.rpc("delete_entry", { p_id: entryId });
     setSaving(false);
@@ -172,8 +172,8 @@ export default function EntryEditor() {
         </div>
         <p className="text-sm text-gray-500 mb-5 pl-[18px]">
           {isSeek
-            ? "描述你想認識的關鍵人脈。每個條件都可以選「不限」，不限會配到所有人"
-            : "描述你能介紹的關鍵人脈。不用寫對方的名字，只要說明是哪一類的人"}
+            ? "描述你想認識的關鍵人。每個條件都可以選「不限」，不限等於全部都算"
+            : "描述你能介紹的關鍵人。不用寫對方的名字，只要說明是哪一類的人"}
         </p>
 
         {loading && <div className="text-center py-12 text-gray-400">載入中...</div>}
@@ -203,21 +203,21 @@ export default function EntryEditor() {
 
             <ChipGroup
               title="產業"
-              hint={isSeek ? "想認識哪些產業的人脈？" : "你認識的人脈屬於哪些產業？"}
+              hint={isSeek ? "想認識哪些產業的關鍵人？" : "你認識的關鍵人屬於哪些產業？"}
               options={INDUSTRIES}
               selected={side.industries}
               onChange={(v) => setSide((s) => ({ ...s, industries: v }))}
             />
             <ChipGroup
               title="地區"
-              hint={isSeek ? "想認識哪些地區的人脈？" : "你認識的人脈在哪些地區？"}
+              hint={isSeek ? "想認識哪些地區的關鍵人？" : "你認識的關鍵人在哪些地區？"}
               options={REGIONS}
               selected={side.regions}
               onChange={(v) => setSide((s) => ({ ...s, regions: v }))}
             />
             <ChipGroup
               title="部門"
-              hint={isSeek ? "想認識對方公司裡的哪個部門？" : "你認識的人脈在對方公司的哪個部門？"}
+              hint={isSeek ? "想認識對方公司裡的哪個部門？" : "你認識的關鍵人在對方公司的哪個部門？"}
               options={DEPARTMENTS}
               selected={side.departments}
               onChange={(v) => setSide((s) => ({ ...s, departments: v }))}
@@ -235,7 +235,7 @@ export default function EntryEditor() {
             <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
               <div className="text-sm font-bold text-gray-900 mb-1">層級</div>
               <p className="text-xs text-gray-400 mb-3">
-                {isSeek ? "想認識哪個層級的人脈？選了之後，該層級以上都算符合" : "你認識的人脈層級大概到哪？"}
+                {isSeek ? "想認識哪個層級的關鍵人？選了之後，該層級以上都算符合" : "你認識的關鍵人層級大概到哪？"}
               </p>
               <div className="space-y-2">
                 <button
@@ -296,7 +296,7 @@ export default function EntryEditor() {
                 onClick={handleDelete}
                 className="w-full text-sm text-red-500 underline py-2 disabled:opacity-50"
               >
-                刪除這筆案件
+                刪除這筆人脈資料
               </button>
             )}
           </div>

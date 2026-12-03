@@ -1,6 +1,6 @@
 // ==================== 基本身份 ====================
 
-// 用戶基本身份（僅供顯示，配對邏輯不依賴這個欄位）
+// 用戶基本身份（僅供顯示，媒合邏輯不依賴這個欄位）
 export type Role = "sales" | "vendor" | "both";
 
 // 舊欄位型別（保留在資料庫但新演算法不使用）
@@ -33,7 +33,7 @@ export const INDUSTRIES = [
   "食品", "化工材料", "機械設備", "消費品", "其他"
 ];
 
-// 全台 22 縣市（由北到南、東部、離島）。要全選就選「不限」
+// 全台 22 地區（由北到南、東部、離島）。要全選就選「不限」
 export const REGIONS = [
   "基隆", "台北", "新北", "桃園", "新竹市", "新竹縣", "苗栗",
   "台中", "彰化", "南投", "雲林", "嘉義市", "嘉義縣", "台南",
@@ -68,9 +68,9 @@ export function splitDepartments(list: string[] | null | undefined): { known: st
   return { known, custom: custom.join("、") };
 }
 
-// ==================== 人脈案件：一個人可以登錄多筆 ====================
-// kind = "seek" 找人脈（我想找什麼樣的關鍵人脈）
-// kind = "offer" 介紹人脈（我能介紹什麼樣的關鍵人脈）
+// ==================== 人脈資料：一個人可以登錄多筆 ====================
+// kind = "seek" 找人脈（我想找什麼樣的關鍵人）
+// kind = "offer" 介紹人脈（我能介紹什麼樣的關鍵人）
 export type EntryKind = "seek" | "offer";
 
 export interface NetworkEntry {
@@ -91,7 +91,7 @@ export function kindLabel(k: EntryKind): string {
   return k === "seek" ? "找人脈" : "介紹人脈";
 }
 
-// 資料庫的一筆案件 → 表單結構
+// 資料庫的一筆人脈資料 → 表單結構
 export function entryToSide(e: NetworkEntry): NetworkSide {
   const dep = splitDepartments(e.departments);
   return {
@@ -128,7 +128,7 @@ export interface Profile {
   line_id: string | null;
   role: Role;
 
-  // 舊的單筆條件欄位（已改為人脈案件表，這些欄位保留但不再使用）
+  // 舊的單筆條件欄位（已改為人脈資料表，這些欄位保留但不再使用）
   offer_industries: string[];
   offer_regions: string[];
   offer_departments: string[];

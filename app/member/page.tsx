@@ -16,9 +16,9 @@ function buildInviteMessage(senderName: string, code: string, link: string): str
   return [
     `${senderName} 邀請你加入 ExKey 關鍵人脈`,
     "",
-    "ExKey 是一個讓業務與廠商互相介紹人脈的平台：依產業、地區、部門、層級自動媒合你想認識的關鍵人脈，媒合後才取得聯絡方式。",
+    "ExKey 是一個讓業務與廠商互相介紹人脈的平台：依產業、地區、部門、層級自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。",
     "",
-    `用我的推薦碼註冊，我們各得 5 點信用點數（可用來連繫關鍵人脈）`,
+    `用我的推薦碼註冊，我們各得 5 點信用點數（可用來連繫關鍵夥伴）`,
     `推薦碼：${code}`,
     "",
     "註冊連結（推薦碼會自動帶入）：",
@@ -130,7 +130,7 @@ export default function Member() {
   const [referral, setReferral] = useState<ReferralInfo | null>(null);
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [entries, setEntries] = useState<NetworkEntry[]>([]);
-  // 目前展開看明細的那一筆案件，以及已顯示的筆數
+  // 目前展開看明細的那一筆人脈資料，以及已顯示的筆數
   const [openEntry, setOpenEntry] = useState<string | null>(null);
   const [entryShown, setEntryShown] = useState(30);
   const [inviteFallback, setInviteFallback] = useState<string | null>(null);
@@ -161,7 +161,7 @@ export default function Member() {
 
       await loadProfile(userData.user.id);
 
-      // 我的人脈案件（找人脈／介紹人脈，可多筆）
+      // 我的人脈資料庫（找人脈／介紹人脈，可多筆）
       const { data: ent } = await supabase.rpc("my_entries");
       if (Array.isArray(ent)) setEntries(ent as NetworkEntry[]);
 
@@ -213,7 +213,7 @@ export default function Member() {
     }
   }
 
-  // 一筆案件的條件標籤；全部不限時明講「不限」
+  // 一筆人脈資料的條件標籤；全部不限時明講「不限」
   function EntryTags({ e }: { e: NetworkEntry }) {
     const items = [...(e.industries || []), ...(e.regions || []), ...(e.departments || [])];
     const lv = e.level || 0;
@@ -241,26 +241,31 @@ export default function Member() {
     const isSeek = kind === "seek";
     const total = list.reduce((n, e) => n + entryCount(e), 0);
     return (
-      <div className="flex gap-3">
-        <div className={`w-1 rounded-full shrink-0 ${isSeek ? "bg-gold-600" : "bg-purple-600"}`} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-1.5">
-            <div className={`text-[11px] font-semibold ${isSeek ? "text-gold-900" : "text-purple-600"}`}>
-              {isSeek ? "找人脈" : "介紹人脈"}
-              <span className="text-gray-400 font-normal ml-1">{total.toLocaleString()} 筆</span>
-            </div>
-            <button
-              onClick={() => router.push(`/entry?kind=${kind}`)}
-              className="text-[11px] text-purple-600 font-semibold underline"
-            >
-              ＋ 新增
-            </button>
+      <div>
+        <div
+          className={`flex items-center justify-between px-3 py-2 ${
+            isSeek ? "bg-gold-600 text-purple-900" : "bg-purple-900 text-white"
+          }`}
+        >
+          <div className="text-sm font-bold">
+            {isSeek ? "找人脈資料庫" : "介紹人脈資料庫"}
+            <span className="font-normal ml-2 text-xs opacity-80">{total.toLocaleString()} 筆</span>
           </div>
+          <button
+            onClick={() => router.push(`/entry?kind=${kind}`)}
+            className={`text-xs font-bold px-2.5 py-1 border ${
+              isSeek ? "border-purple-900 text-purple-900" : "border-gold-400 text-gold-400"
+            }`}
+          >
+            ＋ 新增
+          </button>
+        </div>
+        <div className="border border-t-0 border-purple-100 p-3">
           {list.length === 0 ? (
             <p className="text-xs text-gray-400 leading-relaxed">
               {isSeek
-                ? "還沒有找人脈。填了之後，能介紹這類人脈的會員就會出現在你的媒合名單"
-                : "還沒有介紹人脈。填了之後，正在找這類人脈的會員就會出現在你的媒合名單"}
+                ? "還沒有找人脈。登錄之後，介紹人脈符合的會員會出現在你的自動媒合名單"
+                : "還沒有介紹人脈。登錄之後，找人脈符合的會員會出現在你的自動媒合名單"}
             </p>
           ) : (
             <div className="space-y-2">
@@ -269,9 +274,13 @@ export default function Member() {
                 const isOpen = openEntry === e.id;
                 const rows = isOpen ? sliceRows([entryAxes(e)], 0, entryShown) : [];
                 return (
-                  <div key={e.id} className="bg-purple-50/60 rounded-xl p-2.5">
+                  <div key={e.id} className="bg-purple-50 border border-purple-100 p-2.5">
                     <EntryTags e={e} />
-                    {e.note && <p className="text-xs text-gray-600 mt-1.5 leading-relaxed">「{e.note}」</p>}
+                    {e.note && (
+                      <p className="text-xs text-gray-600 mt-2 leading-relaxed border-l-2 border-gold-400 pl-2 whitespace-pre-wrap">
+                        {e.note}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-[11px] text-gray-500">
                         共 <span className="font-semibold text-purple-900">{count.toLocaleString()}</span> 筆
@@ -295,12 +304,22 @@ export default function Member() {
                       </span>
                     </div>
                     {isOpen && (
-                      <div className="mt-2 bg-white rounded-lg p-2">
-                        <div className="space-y-1">
+                      <div className="mt-2">
+                        <div className="ek-ledger">
+                          <div className="ek-ledger-head">
+                            <span>筆</span>
+                            <span>地區</span>
+                            <span>產業</span>
+                            <span>部門</span>
+                            <span>層級</span>
+                          </div>
                           {rows.map((r, i) => (
-                            <div key={i} className="text-xs text-gray-700 leading-relaxed">
-                              <span className="text-gray-400 mr-1.5">{i + 1}.</span>
-                              {r.region}・{r.industry}・{r.department}・{r.level}
+                            <div key={i} className="ek-ledger-row">
+                              <span>{i + 1}</span>
+                              <span>{r.region}</span>
+                              <span>{r.industry}</span>
+                              <span>{r.department}</span>
+                              <span>{r.level}</span>
                             </div>
                           ))}
                         </div>
@@ -364,7 +383,7 @@ export default function Member() {
               onClick={() => router.push("/onboarding")}
               className="w-full bg-purple-600 text-white font-medium py-3 rounded-xl"
             >
-              開始建立 →
+              開始建立
             </button>
           </div>
         )}
@@ -394,16 +413,16 @@ export default function Member() {
               {profile.bio && <p className="text-sm text-gray-600 mt-2">{profile.bio}</p>}
             </div>
 
-            {/* 我的人脈案件：找人脈／介紹人脈，各可多筆 */}
+            {/* 我的人脈資料庫：找人脈／介紹人脈，各可多筆 */}
             <div className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm">
               <div className="flex items-center justify-between mb-1">
-                <div className="text-sm font-bold text-purple-900">我的人脈案件</div>
+                <div className="text-sm font-bold text-purple-900">我的人脈資料庫</div>
                 <span className="text-xs text-gray-400">
                   {entries.reduce((n, e) => n + entryCount(e), 0).toLocaleString()} 筆
                 </span>
               </div>
               <p className="text-[11px] text-gray-400 mb-4 leading-relaxed">
-                一筆 = 一個縣市 × 一個產業 × 一個部門 × 一個層級，沒選的項目算全部。找人脈、介紹人脈填其中一種就能媒合；兩種都沒有的話，你不會出現在別人的名單裡
+                一筆 = 一個地區 × 一個產業 × 一個部門 × 一個層級，沒選的項目算全部。找人脈、介紹人脈登錄其中一種就能自動媒合；兩種都登錄，才有機會交叉媒合成為超級夥伴
               </p>
               <div className="space-y-4">
                 <EntryList kind="seek" />
@@ -415,13 +434,13 @@ export default function Member() {
               onClick={() => router.push("/discover")}
               className="w-full bg-gold-600 text-purple-900 font-semibold py-3 rounded-xl"
             >
-              查看自動媒合結果 →
+              查看自動媒合結果
             </button>
 
-            {/* 我連繫過的關鍵人脈 */}
+            {/* 我連繫過的關鍵夥伴 */}
             <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
               <div className="flex items-center justify-between mb-1">
-                <div className="text-sm font-bold text-purple-900">我連繫過的關鍵人脈</div>
+                <div className="text-sm font-bold text-purple-900">我連繫過的關鍵夥伴</div>
                 <span className="text-xs text-gray-400">{myUnlocks.length} 位</span>
               </div>
               <p className="text-[11px] text-gray-400 mb-3">你按過「立即連繫」取得的聯絡方式都留在這裡，永久免費查看</p>
@@ -557,7 +576,7 @@ export default function Member() {
               onClick={() => router.push("/topup")}
               className="w-full border border-gold-600 text-gold-900 font-medium py-2.5 rounded-xl text-sm bg-white"
             >
-              加值信用點數（100 點 / NT$500）→
+              加值信用點數（100 點 / NT$500）
             </button>
 
             {/* 推薦碼 */}

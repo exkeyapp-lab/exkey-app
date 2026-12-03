@@ -126,7 +126,7 @@ export default function Topup() {
 
         <h1 className="text-2xl font-bold text-gray-900 mb-1">加值信用點數</h1>
         <p className="text-sm text-gray-500 mb-1">
-          {points != null ? `目前餘額 ${points} 點` : "立即連繫關鍵人脈需要信用點數"}
+          {points != null ? `目前餘額 ${points} 點` : "立即連繫關鍵夥伴需要信用點數"}
         </p>
         <p className="text-base font-semibold text-purple-600 mb-6">
           用一杯咖啡的錢，創造無限的機會
@@ -144,8 +144,8 @@ export default function Topup() {
                 <div className="text-lg mb-1">點</div>
                 <div className="ml-auto text-2xl font-semibold">NT${PACK_PRICE}</div>
               </div>
-              <div className="text-sm text-purple-100 mt-2">可連繫 {PACK_POINTS / 10} 位關鍵人脈・點數無使用期限</div>
-              <div className="text-xs text-gold-400 mt-1">平均一位關鍵人脈 NT${PACK_PRICE / (PACK_POINTS / 10)}</div>
+              <div className="text-sm text-purple-100 mt-2">可連繫 {PACK_POINTS / 10} 位關鍵夥伴，點數無使用期限</div>
+              <div className="text-xs text-gold-400 mt-1">平均一位關鍵夥伴 NT${PACK_PRICE / (PACK_POINTS / 10)}</div>
 
               <div className="mt-4 flex items-center gap-3">
                 <span className="text-sm">數量</span>

@@ -1,9 +1,9 @@
 // ==================== 人脈明細與媒合（全站共用） ====================
-// 一筆案件展開成明細：一筆 = 一個縣市 × 一個產業 × 一個部門 × 一個層級。
+// 一筆人脈資料展開成明細：一筆 = 一個地區 × 一個產業 × 一個部門 × 一個層級。
 // 某一項沒選（不限）就是該項全部選項都算。
 //
 // 媒合規則（11/23 會議）：沒有「符合度」，只有連得上和連不上。
-// 我的一筆「找人脈」明細，和對方的一筆「介紹人脈」明細，四個項目都對得上才算連上一筆。
+// 我的一筆「找人脈」明細，和對方的一筆「介紹人脈」明細，四個項目都對得上才算媒合一筆。
 // 層級是「以上」的意思：我找經理級，對方能介紹經理級或更高的都算。
 
 import { REGIONS, INDUSTRIES, DEPARTMENTS, JOB_LEVELS, levelLabel, type NetworkEntry } from "./types";
@@ -36,7 +36,7 @@ function makeAxes(regions: string[], industries: string[], departments: string[]
   };
 }
 
-// 一筆案件自己的明細
+// 一筆人脈資料自己的明細
 export function entryAxes(e: NetworkEntry): Axes {
   return makeAxes(
     e.regions && e.regions.length > 0 ? e.regions : REGIONS,
@@ -70,7 +70,7 @@ function levelOverlap(seekLevel: number, offerLevel: number): string[] {
   return o >= s ? [levelLabel(o)] : [];
 }
 
-// 一筆「找人脈」和一筆「介紹人脈」連上的明細（count 為 0 就是沒連上）
+// 一筆「找人脈」和一筆「介紹人脈」媒合的明細（count 為 0 就是沒有媒合）
 export function matchAxes(seek: NetworkEntry, offer: NetworkEntry): Axes {
   return makeAxes(
     overlap(seek.regions, offer.regions, REGIONS),
@@ -91,8 +91,8 @@ function coveredBy(a: Axes, b: Axes): boolean {
   );
 }
 
-// 一方的所有找人脈 × 另一方的所有介紹人脈，回傳有連上的每一組。
-// 同一批明細被兩筆案件重複連到時只算一次（例如一筆全部不限的案件，會蓋過另一筆條件較窄的）
+// 一方的所有找人脈 × 另一方的所有介紹人脈，回傳有媒合的每一組。
+// 同一批明細被兩筆人脈資料重複連到時只算一次（例如一筆全部不限的人脈資料，會蓋過另一筆條件較窄的）
 export function matchAll(seeks: NetworkEntry[], offers: NetworkEntry[]): Axes[] {
   let out: Axes[] = [];
   for (const s of seeks) {
@@ -135,13 +135,13 @@ export function sliceRows(list: Axes[], from: number, limit: number): DetailRow[
   return out;
 }
 
-// 一筆案件寫成一句話（會員專區與後台顯示用）
+// 一筆人脈資料寫成一句話（會員專區與後台顯示用）
 export function entrySummary(e: NetworkEntry): string {
   const part = (list: string[] | null, unit: string) =>
     list && list.length > 0 ? list.join("、") : `不限${unit}`;
   return [
     part(e.industries, "產業"),
-    part(e.regions, "縣市"),
+    part(e.regions, "地區"),
     part(e.departments, "部門"),
     e.level && e.level > 0 ? `${levelLabel(e.level)}` : "不限層級",
   ].join("｜");

@@ -83,7 +83,7 @@ export default function ResetPassword() {
                 onClick={() => router.push("/member")}
                 className="w-full bg-purple-600 text-white font-medium py-3 rounded-xl"
               >
-                前往會員專區 →
+                前往會員專區
               </button>
             </div>
           )}

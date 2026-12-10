@@ -7,7 +7,14 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import NotificationBell from "../NotificationBell";
 import { entryAxes, entryCount, sliceRows } from "@/lib/match";
-import { levelLabel, PUBLIC_PROFILE_COLUMNS, ENTRY_COLUMNS, type PublicProfile, type NetworkEntry } from "@/lib/types";
+import {
+  levelLabel,
+  contactItems,
+  PUBLIC_PROFILE_COLUMNS,
+  ENTRY_COLUMNS,
+  type PublicProfile,
+  type NetworkEntry,
+} from "@/lib/types";
 
 const SITE_URL = "https://exkey-app.vercel.app";
 
@@ -88,6 +95,9 @@ interface UnlockedRow {
   company: string | null;
   role: string;
   line_id: string | null;
+  mobile?: string | null;
+  phone?: string | null;
+  email?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -459,26 +469,33 @@ export default function Member() {
                         <div className="text-xs text-gray-500 truncate">
                           {[roleText(u.role), u.company].filter(Boolean).join("・")}
                         </div>
-                        <div className="text-xs text-purple-600 font-medium mt-0.5 truncate">
-                          LINE：{u.line_id || "（未提供）"}
+                        <div className="mt-1 space-y-0.5">
+                          {contactItems(u).length === 0 ? (
+                            <div className="text-xs text-gray-400">（對方沒有留聯絡方式）</div>
+                          ) : (
+                            contactItems(u).map((c) => (
+                              <div key={c.label} className="flex items-center gap-2 text-xs">
+                                <span className="text-gray-500 shrink-0">{c.label}</span>
+                                <span className="text-purple-600 font-medium truncate">{c.value}</span>
+                                <button
+                                  onClick={async () => {
+                                    try {
+                                      await navigator.clipboard.writeText(c.value);
+                                      setCopiedLineId(u.id + c.label);
+                                      setTimeout(() => setCopiedLineId(null), 1500);
+                                    } catch {}
+                                  }}
+                                  className="shrink-0 text-[11px] bg-gold-600 text-purple-900 font-semibold px-2 py-0.5"
+                                >
+                                  {copiedLineId === u.id + c.label ? "已複製" : "複製"}
+                                </button>
+                              </div>
+                            ))
+                          )}
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className="shrink-0">
                         <span className="text-[10px] text-gray-400">{u.created_at.slice(0, 10)}</span>
-                        {u.line_id && (
-                          <button
-                            onClick={async () => {
-                              try {
-                                await navigator.clipboard.writeText(u.line_id || "");
-                                setCopiedLineId(u.id);
-                                setTimeout(() => setCopiedLineId(null), 1500);
-                              } catch {}
-                            }}
-                            className="text-[11px] bg-gold-600 text-purple-900 font-semibold px-2.5 py-1 rounded-lg"
-                          >
-                            {copiedLineId === u.id ? "已複製" : "複製"}
-                          </button>
-                        )}
                       </div>
                     </div>
                   ))}

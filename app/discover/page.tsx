@@ -6,7 +6,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import NotificationBell from "../NotificationBell";
-import { PUBLIC_PROFILE_COLUMNS, ENTRY_COLUMNS, type PublicProfile, type NetworkEntry } from "@/lib/types";
+import {
+  PUBLIC_PROFILE_COLUMNS,
+  ENTRY_COLUMNS,
+  contactItems,
+  type Contacts,
+  type PublicProfile,
+  type NetworkEntry,
+} from "@/lib/types";
 import { matchAll, totalCount, sliceRows, entrySummary, entryCount, type Axes, type DetailRow } from "@/lib/match";
 
 // ==================== 媒合 ====================
@@ -35,7 +42,7 @@ type UnlockState =
   | { stage: "idle" }
   | { stage: "confirm" }
   | { stage: "loading" }
-  | { stage: "revealed"; lineId: string }
+  | { stage: "revealed"; contacts: { label: string; value: string }[] }
   | { stage: "nopoints" }
   | { stage: "error" };
 
@@ -200,7 +207,7 @@ function MatchBlock({
 }
 
 // 對方的詳細資料：自我介紹＋他登錄的每一筆找人脈、介紹人脈與補充說明。
-// 聯絡方式（LINE ID）不在這裡，要按「立即連繫」才取得。
+// 聯絡方式（LINE ID、手機、電話、Email）不在這裡，要按「立即連繫」才取得。
 function EntryLines({ label, list, tone }: { label: string; list: NetworkEntry[]; tone: "offer" | "seek" }) {
   const head = tone === "offer" ? "bg-purple-900 text-white" : "bg-gold-600 text-purple-900";
   return (
@@ -410,7 +417,7 @@ export default function Discover() {
     setUnlocks((prev) => ({ ...prev, [id]: state }));
   }
 
-  // 確認後才向伺服器要 LINE ID（一次一筆，伺服器端留下解鎖紀錄）
+  // 確認後才向伺服器要聯絡方式（一次一筆，伺服器端留下紀錄）
   async function handleUnlock(id: string) {
     setUnlock(id, { stage: "loading" });
     const { data, error } = await supabase.rpc("reveal_line_id", { target_id: id });
@@ -422,7 +429,11 @@ export default function Discover() {
       }
       return;
     }
-    setUnlock(id, { stage: "revealed", lineId: (data as string | null) || "" });
+    // 扣點與紀錄由 reveal_line_id 完成；再取對方留的全部聯絡方式
+    let items = contactItems({ line_id: (data as string | null) || null });
+    const { data: all } = await supabase.rpc("get_contacts", { p_target: id });
+    if (all) items = contactItems(all as Contacts);
+    setUnlock(id, { stage: "revealed", contacts: items });
     refreshWallet();
   }
 
@@ -487,7 +498,7 @@ export default function Discover() {
             {loading
               ? "正在比對全站人脈條件..."
               : recommendations.length > 0
-              ? `自動媒合到 ${recommendations.length} 位關鍵夥伴`
+              ? `自動媒合，成功配對 ${recommendations.length} 位關鍵夥伴`
               : "依你的找人脈、介紹人脈比對"}
           </p>
         </div>
@@ -731,19 +742,28 @@ export default function Discover() {
                     )}
 
                     {unlock.stage === "revealed" && (
-                      <div className="bg-purple-900 rounded-xl p-4 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-[11px] text-purple-100 mb-0.5">對方的 LINE ID</div>
-                          <div className="font-bold text-gold-400 text-lg truncate">
-                            {unlock.lineId || "（未提供）"}
+                      <div className="bg-purple-900 p-4">
+                        <div className="text-[11px] text-purple-100 mb-2">對方的聯絡方式</div>
+                        {unlock.contacts.length === 0 ? (
+                          <div className="text-sm text-purple-100">對方沒有留下聯絡方式</div>
+                        ) : (
+                          <div className="space-y-2">
+                            {unlock.contacts.map((c) => (
+                              <div key={c.label} className="flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="text-[11px] text-purple-100">{c.label}</div>
+                                  <div className="font-bold text-gold-400 text-base truncate">{c.value}</div>
+                                </div>
+                                <button
+                                  onClick={() => navigator.clipboard.writeText(c.value)}
+                                  className="shrink-0 text-sm bg-gold-600 text-purple-900 font-bold px-4 py-2"
+                                >
+                                  複製
+                                </button>
+                              </div>
+                            ))}
                           </div>
-                        </div>
-                        <button
-                          onClick={() => navigator.clipboard.writeText(unlock.lineId)}
-                          className="shrink-0 text-sm bg-gold-600 text-purple-900 font-bold px-4 py-2 rounded-lg"
-                        >
-                          複製
-                        </button>
+                        )}
                       </div>
                     )}
 
@@ -799,7 +819,7 @@ export default function Discover() {
           <p className="text-center text-xs text-gray-400 mt-7 leading-relaxed">
             一筆 = 一個地區 × 一個產業 × 一個部門 × 一個層級，四項都符合才算媒合一筆。
             <br />
-            自動媒合是系統依條件比對的結果，不代表對方已同意合作。連繫過的關鍵夥伴可永久免費查看。
+            自動媒合到的關鍵夥伴就是成功配對；找人脈與介紹人脈雙向都媒合的是超級夥伴。連繫過的關鍵夥伴可永久免費查看。
           </p>
         )}
       </div>

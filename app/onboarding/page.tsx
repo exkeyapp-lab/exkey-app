@@ -246,6 +246,7 @@ export default function Onboarding() {
   const [userId, setUserId] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
+  const [loginEmail, setLoginEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [referralCode, setReferralCode] = useState("");
@@ -283,6 +284,7 @@ export default function Onboarding() {
     supabase.auth.getUser().then(async ({ data: userData }) => {
       if (!userData.user) return;
       setUserId(userData.user.id);
+      setLoginEmail(userData.user.email || "");
 
       const { data: existing } = await supabase
         .from("profiles")
@@ -325,6 +327,18 @@ export default function Onboarding() {
       bio: (p.bio as string) || "",
       line_id: (p.line_id as string) || "",
     }));
+    // 手機、電話、Email 另外存，分開讀
+    const { data: c } = await supabase.rpc("my_contacts");
+    if (c) {
+      const cc = c as Record<string, string | null>;
+      setData((prev) => ({
+        ...prev,
+        line_id: cc.line_id || prev.line_id,
+        contact_mobile: cc.mobile || "",
+        contact_phone: cc.phone || "",
+        contact_email: cc.email || "",
+      }));
+    }
     setAgreedTerms(true);
     setEditMode(true);
   }
@@ -361,6 +375,19 @@ export default function Onboarding() {
       const next = arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value];
       return { ...prev, offer: { ...prev.offer, [field]: next } };
     });
+  }
+
+  // 聯絡方式：四種至少留一種
+  function hasAnyContact(d: OnboardingData) {
+    return [d.line_id, d.contact_mobile, d.contact_phone, d.contact_email].some((v) => (v || "").trim().length > 0);
+  }
+  function contactPayload(d: OnboardingData) {
+    return {
+      line_id: (d.line_id || "").trim(),
+      mobile: (d.contact_mobile || "").trim(),
+      phone: (d.contact_phone || "").trim(),
+      email: (d.contact_email || "").trim(),
+    };
   }
 
   // 把表單資料整理成要存進 profiles 的欄位
@@ -419,6 +446,11 @@ export default function Onboarding() {
       return;
     }
 
+    // 聯絡方式（LINE ID、手機、電話、Email）
+    try {
+      await supabase.rpc("set_my_contacts", { p: contactPayload(d) });
+    } catch {}
+
     // 媒合條件寫進人脈資料表：找人脈一筆，有填介紹人脈再一筆
     try {
       await supabase.rpc("save_entry", { p: sideToPayload("seek", d.seek) });
@@ -455,6 +487,14 @@ export default function Onboarding() {
       });
       if (err) {
         setError("儲存失敗：" + err.message);
+        setSaving(false);
+        return;
+      }
+      const { error: cErr } = await supabase.rpc("set_my_contacts", { p: contactPayload(data) });
+      if (cErr) {
+        setError(
+          cErr.message.includes("NEED_ONE_CONTACT") ? "請至少留一種聯絡方式" : "聯絡方式儲存失敗：" + cErr.message
+        );
         setSaving(false);
         return;
       }
@@ -598,7 +638,7 @@ export default function Onboarding() {
     (step === "role" && !data.role) ||
     (step === "basic" && !data.name.trim()) ||
     (step === "line_id" &&
-      (!data.line_id.trim() ||
+      (!hasAnyContact(data) ||
         saving ||
         !agreedTerms ||
         (!userId && !editMode && (!email.trim() || password.length < 6))));
@@ -953,17 +993,61 @@ export default function Onboarding() {
               {editMode ? "最後確認" : "最後一步"}
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-1">留下聯絡方式</h1>
-            <p className="text-sm text-gray-500 mb-6">對方按下「立即連繫」後，可以透過 LINE 聯繫你</p>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">你的 LINE ID</label>
-              <input
-                type="text"
-                value={data.line_id}
-                onChange={(e) => setData({ ...data, line_id: e.target.value })}
-                placeholder="例：mike_chen_tw"
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
-              />
-              <p className="text-xs text-gray-400 mt-1">在 LINE 的「設定 → 個人檔案 → ID」可以找到</p>
+            <p className="text-sm text-gray-500 mb-6">
+              LINE ID、手機、電話、Email 至少留一種，可以多留。只有對你按下「立即連繫」的會員看得到
+            </p>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">LINE ID</label>
+                <input
+                  type="text"
+                  value={data.line_id}
+                  onChange={(e) => setData({ ...data, line_id: e.target.value })}
+                  placeholder="例：mike_chen_tw"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
+                />
+                <p className="text-xs text-gray-400 mt-1">在 LINE 的「設定 → 個人檔案 → ID」可以找到</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">手機</label>
+                <input
+                  type="tel"
+                  value={data.contact_mobile}
+                  onChange={(e) => setData({ ...data, contact_mobile: e.target.value })}
+                  placeholder="例：0912-345-678"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">電話</label>
+                <input
+                  type="tel"
+                  value={data.contact_phone}
+                  onChange={(e) => setData({ ...data, contact_phone: e.target.value })}
+                  placeholder="例：03-555-1234 分機 12"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input
+                  type="email"
+                  value={data.contact_email}
+                  onChange={(e) => setData({ ...data, contact_email: e.target.value })}
+                  placeholder="you@example.com"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
+                />
+                {(loginEmail || email.trim()) && data.contact_email.trim() !== (loginEmail || email.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => setData({ ...data, contact_email: loginEmail || email.trim() })}
+                    className="mt-2 text-xs text-purple-600 underline underline-offset-2"
+                  >
+                    直接用登入的 Email（{loginEmail || email.trim()}）
+                  </button>
+                )}
+              </div>
+              {!hasAnyContact(data) && <p className="text-xs text-gold-900">請至少留一種聯絡方式</p>}
             </div>
 
             {!userId && !editMode && (

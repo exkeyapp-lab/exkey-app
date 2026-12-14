@@ -822,7 +822,13 @@ export default function Onboarding() {
                   type="text"
                   value={data.bio}
                   onChange={(e) => setData({ ...data, bio: e.target.value })}
-                  placeholder="例：10年半導體設備業務，竹科通路熟"
+                  placeholder={
+                    data.role === "vendor"
+                      ? "例：精密零件廠，主力是 CNC 加工件與治具"
+                      : data.role === "both"
+                      ? "例：設備代理商，自有產品也代理他牌，竹科通路熟"
+                      : "例：10年半導體設備業務，竹科通路熟"
+                  }
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
                 />
               </div>

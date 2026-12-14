@@ -9,6 +9,8 @@ import {
   INDUSTRIES,
   REGIONS,
   DEPARTMENTS,
+  REGION_GROUPS,
+  toggleRegionGroup,
   JOB_LEVELS,
   ENTRY_COLUMNS,
   type EntryKind,
@@ -29,6 +31,7 @@ function ChipGroup({
   options,
   selected,
   onChange,
+  groups,
   extra,
 }: {
   title: string;
@@ -36,6 +39,7 @@ function ChipGroup({
   options: string[];
   selected: string[];
   onChange: (next: string[]) => void;
+  groups?: { label: string; regions: string[] }[];
   extra?: React.ReactNode;
 }) {
   function toggle(v: string) {
@@ -48,6 +52,24 @@ function ChipGroup({
         <div className="text-[11px] text-gray-400">{selected.length === 0 ? "不限" : `已選 ${selected.length} 項`}</div>
       </div>
       <p className="text-xs text-gray-400 mb-3">{hint}</p>
+      {groups && (
+        <div className="flex flex-wrap gap-2 mb-3">
+          {groups.map((g) => {
+            const all = g.regions.every((r) => selected.includes(r));
+            return (
+              <button
+                key={g.label}
+                onClick={() => onChange(toggleRegionGroup(selected, g.regions))}
+                className={`px-3 py-1 text-xs border transition ${
+                  all ? "bg-gold-600 border-gold-600 text-purple-900 font-semibold" : "bg-white border-gold-400 text-gold-900"
+                }`}
+              >
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => onChange([])}
@@ -212,6 +234,7 @@ export default function EntryEditor() {
               options={REGIONS}
               selected={side.regions}
               onChange={(v) => setSide((s) => ({ ...s, regions: v }))}
+              groups={REGION_GROUPS}
             />
             <ChipGroup
               title="部門"
@@ -220,13 +243,30 @@ export default function EntryEditor() {
               selected={side.departments}
               onChange={(v) => setSide((s) => ({ ...s, departments: v }))}
               extra={
-                <input
-                  type="text"
-                  value={side.customDepartment}
-                  onChange={(e) => setSide((s) => ({ ...s, customDepartment: e.target.value }))}
-                  placeholder="其他部門（選填，自行輸入）"
-                  className="w-full mt-3 px-4 py-2.5 rounded-xl border border-gray-200 focus:border-purple-600 outline-none text-sm"
-                />
+                side.customDepartment.trim() ? (
+                  <div className="mt-3 bg-gold-50 border border-gold-400 p-3 text-xs text-gray-700 leading-relaxed">
+                    這筆有自行填寫的部門「<span className="font-semibold">{side.customDepartment.trim()}</span>」。
+                    自己打的部門名稱很難和別人完全一樣，這一項目前配不到人。建議改選上面最接近的部門，把原本的字移到補充說明。
+                    <div className="mt-2">
+                      <button
+                        onClick={() =>
+                          setSide((s) => ({
+                            ...s,
+                            note: [s.note.trim(), `部門：${s.customDepartment.trim()}`].filter(Boolean).join("\n"),
+                            customDepartment: "",
+                          }))
+                        }
+                        className="text-xs font-semibold bg-gold-600 text-purple-900 px-3 py-1"
+                      >
+                        移到補充說明
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-400 mt-3 leading-relaxed">
+                    找不到合適的部門？選最接近的，或選「不限」，再到下方補充說明寫清楚。
+                  </p>
+                )
               }
             />
 

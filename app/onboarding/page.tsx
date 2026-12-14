@@ -1,6 +1,7 @@
 "use client";
 
 import Logo from "@/app/Logo";
+import GoogleSignInButton, { googleButtonConfigured } from "../GoogleSignInButton";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,6 +10,8 @@ import {
   INDUSTRIES,
   REGIONS,
   DEPARTMENTS,
+  REGION_GROUPS,
+  toggleRegionGroup,
   JOB_LEVELS,
   type OnboardingData,
   type Role,
@@ -107,6 +110,8 @@ function DimensionPicker({
   selected,
   onToggle,
   onClear,
+  onSet,
+  groups,
   extra,
 }: {
   title: string;
@@ -115,12 +120,35 @@ function DimensionPicker({
   selected: string[];
   onToggle: (v: string) => void;
   onClear: () => void;
+  onSet?: (next: string[]) => void;
+  groups?: { label: string; regions: string[] }[];
   extra?: React.ReactNode;
 }) {
   return (
     <div>
       <h1 className="text-2xl font-bold text-gray-900 mb-1">{title}</h1>
       <p className="text-sm text-gray-500 mb-6">{subtitle}</p>
+      {groups && onSet && (
+        <div className="mb-4">
+          <div className="text-xs text-gray-500 mb-2">一次選一整區</div>
+          <div className="flex flex-wrap gap-2">
+            {groups.map((g) => {
+              const all = g.regions.every((r) => selected.includes(r));
+              return (
+                <button
+                  key={g.label}
+                  onClick={() => onSet(toggleRegionGroup(selected, g.regions))}
+                  className={`px-3 py-1.5 text-sm border transition ${
+                    all ? "bg-gold-600 border-gold-600 text-purple-900 font-semibold" : "bg-white border-gold-400 text-gold-900"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={onClear}
@@ -247,6 +275,7 @@ export default function Onboarding() {
 
   const [email, setEmail] = useState("");
   const [loginEmail, setLoginEmail] = useState("");
+  const [gsiUnavailable, setGsiUnavailable] = useState(false);
   const [password, setPassword] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [referralCode, setReferralCode] = useState("");
@@ -572,6 +601,35 @@ export default function Onboarding() {
     await createProfile(uid, data, ref);
   }
 
+  // 用 Google 帳號建立帳號：登入成功後直接用表單上的資料建檔，不用再填 Email、密碼
+  async function handleGoogleSignup() {
+    setSaving(true);
+    setError("");
+    const ref = referralCode.trim().toUpperCase();
+    if (ref) {
+      const { data: ok } = await supabase.rpc("check_referral_code", { p_code: ref });
+      if (ok !== true) {
+        setError("推薦碼不存在。已用 Google 登入，請修正或清空推薦碼後按下方按鈕完成建檔");
+        const { data: u } = await supabase.auth.getUser();
+        if (u.user) {
+          setUserId(u.user.id);
+          setLoginEmail(u.user.email || "");
+        }
+        setSaving(false);
+        return;
+      }
+    }
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) {
+      setError("Google 登入沒有完成，請再試一次");
+      setSaving(false);
+      return;
+    }
+    setUserId(u.user.id);
+    setLoginEmail(u.user.email || "");
+    await createProfile(u.user.id, data, ref);
+  }
+
   // Email 已被註冊：用同組帳密登入。回傳 uid，失敗回傳 null（錯誤訊息已設定）
   async function trySignInExisting(): Promise<string | null> {
     const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
@@ -855,6 +913,8 @@ export default function Onboarding() {
             selected={data.seek.regions}
             onToggle={(v) => toggleSeek("regions", v)}
             onClear={() => setData((p) => ({ ...p, seek: { ...p.seek, regions: [] } }))}
+            groups={REGION_GROUPS}
+            onSet={(next) => setData((p) => ({ ...p, seek: { ...p.seek, regions: next } }))}
           />
         )}
 
@@ -867,15 +927,9 @@ export default function Onboarding() {
             onToggle={(v) => toggleSeek("departments", v)}
             onClear={() => setData((p) => ({ ...p, seek: { ...p.seek, departments: [] } }))}
             extra={
-              <input
-                type="text"
-                value={data.seek.customDepartment}
-                onChange={(e) =>
-                  setData((p) => ({ ...p, seek: { ...p.seek, customDepartment: e.target.value } }))
-                }
-                placeholder="其他部門（選填，自行輸入）"
-                className="w-full mt-3 px-4 py-2.5 rounded-xl border border-gray-200 focus:border-purple-600 outline-none text-sm"
-              />
+              <p className="text-xs text-gray-400 mt-3 leading-relaxed">
+                找不到合適的部門？選最接近的，或選「不限」，再到最後一步的補充說明寫清楚。自己打的部門名稱很難和別人完全一樣，會配不到人，所以這裡不提供自填。
+              </p>
             }
           />
         )}
@@ -951,6 +1005,8 @@ export default function Onboarding() {
             selected={data.offer.regions}
             onToggle={(v) => toggleOffer("regions", v)}
             onClear={() => setData((p) => ({ ...p, offer: { ...p.offer, regions: [] } }))}
+            groups={REGION_GROUPS}
+            onSet={(next) => setData((p) => ({ ...p, offer: { ...p.offer, regions: next } }))}
           />
         )}
 
@@ -963,15 +1019,9 @@ export default function Onboarding() {
             onToggle={(v) => toggleOffer("departments", v)}
             onClear={() => setData((p) => ({ ...p, offer: { ...p.offer, departments: [] } }))}
             extra={
-              <input
-                type="text"
-                value={data.offer.customDepartment}
-                onChange={(e) =>
-                  setData((p) => ({ ...p, offer: { ...p.offer, customDepartment: e.target.value } }))
-                }
-                placeholder="其他部門（選填，自行輸入）"
-                className="w-full mt-3 px-4 py-2.5 rounded-xl border border-gray-200 focus:border-purple-600 outline-none text-sm"
-              />
+              <p className="text-xs text-gray-400 mt-3 leading-relaxed">
+                找不到合適的部門？選最接近的，或選「不限」，再到最後一步的補充說明寫清楚。自己打的部門名稱很難和別人完全一樣，會配不到人，所以這裡不提供自填。
+              </p>
             }
           />
         )}
@@ -1059,6 +1109,27 @@ export default function Onboarding() {
             {!userId && !editMode && (
               <div className="mt-6 pt-6 border-t border-gray-100">
                 <p className="text-sm font-medium text-gray-700 mb-3">建立帳號，儲存你的檔案</p>
+                {googleButtonConfigured() && !gsiUnavailable && (
+                  <div className="mb-4">
+                    <GoogleSignInButton
+                      label="signup"
+                      disabled={saving || !agreedTerms || !hasAnyContact(data)}
+                      onSuccess={handleGoogleSignup}
+                      onError={(m) => setError(m)}
+                      onUnavailable={() => setGsiUnavailable(true)}
+                    />
+                    <p className="text-xs text-gray-400 mt-2 text-center">
+                      {!hasAnyContact(data) || !agreedTerms
+                        ? "先留一種聯絡方式、勾選下方同意條款，就能用 Google 建立帳號"
+                        : "用 Google 建立帳號會直接完成建檔"}
+                    </p>
+                    <div className="flex items-center gap-3 my-4 text-xs text-gray-400">
+                      <span className="flex-1 border-t border-gray-100" />
+                      或用 Email
+                      <span className="flex-1 border-t border-gray-100" />
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-3">
                   <input
                     type="email"

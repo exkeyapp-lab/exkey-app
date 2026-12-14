@@ -10,6 +10,7 @@ import {
   PUBLIC_PROFILE_COLUMNS,
   ENTRY_COLUMNS,
   contactItems,
+  INDUSTRIES,
   type Contacts,
   type PublicProfile,
   type NetworkEntry,
@@ -304,6 +305,10 @@ export default function Discover() {
   const [detailOpen, setDetailOpen] = useState<Record<string, boolean>>({});
   // 每位會員留了哪幾種聯絡方式（只有種類，沒有內容）
   const [kinds, setKinds] = useState<Record<string, string[]>>({});
+  // 篩選：全部／只看超級夥伴／只看還沒連繫過；另可指定產業
+  const [filter, setFilter] = useState<"all" | "mutual" | "new">("all");
+  const [industryFilter, setIndustryFilter] = useState("");
+  const [contacted, setContacted] = useState<Set<string>>(new Set());
 
   async function refreshWallet() {
     const { data } = await supabase.rpc("get_my_wallet");
@@ -407,9 +412,13 @@ export default function Discover() {
             Number(b.mutual) - Number(a.mutual) ||
             b.toMeCount + b.fromMeCount - (a.toMeCount + a.fromMeCount)
         )
-        .slice(0, LIST_LIMIT);
+      ;
 
       setRecommendations(scored);
+      // 已經連繫過的人（篩選「還沒連繫過」用）
+      supabase.rpc("my_unlocks").then(({ data: mu }) => {
+        if (Array.isArray(mu)) setContacted(new Set((mu as { id: string }[]).map((u) => u.id)));
+      });
       // 連繫前先讓人知道對方留了哪幾種聯絡方式（失敗就不顯示，不影響其他功能）
       if (scored.length > 0) {
         supabase.rpc("contact_kinds", { p_ids: scored.map((r) => r.id) }).then(({ data: k }) => {
@@ -442,6 +451,7 @@ export default function Discover() {
     const { data: all } = await supabase.rpc("get_contacts", { p_target: id });
     if (all) items = contactItems(all as Contacts);
     setUnlock(id, { stage: "revealed", contacts: items });
+    setContacted((prev) => new Set(prev).add(id));
     refreshWallet();
   }
 
@@ -459,6 +469,19 @@ export default function Discover() {
       setInviteFallback(text);
     }
   }
+
+  // 套用篩選後要顯示的名單（最多 LIST_LIMIT 位）
+  const filtered = recommendations.filter((r) => {
+    if (filter === "mutual" && !r.mutual) return false;
+    if (filter === "new" && contacted.has(r.id)) return false;
+    if (industryFilter) {
+      const hit = [...r.toMe, ...r.fromMe].some((a) => a.industries.includes(industryFilter));
+      if (!hit) return false;
+    }
+    return true;
+  });
+  const shown = filtered.slice(0, LIST_LIMIT);
+  const filtering = filter !== "all" || industryFilter !== "";
 
   function dismissRefBanner() {
     setShowRefBanner(false);
@@ -617,11 +640,76 @@ export default function Discover() {
           </div>
         )}
 
+        {/* 篩選 */}
+        {!loading && recommendations.length > 0 && (
+          <div className="mb-4 bg-white border border-purple-100 p-3">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["all", "全部"],
+                  ["mutual", "只看超級夥伴"],
+                  ["new", "只看還沒連繫過"],
+                ] as ["all" | "mutual" | "new", string][]
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  onClick={() => setFilter(v)}
+                  aria-pressed={filter === v}
+                  className={`px-3 py-1.5 text-sm border ${
+                    filter === v ? "bg-purple-900 border-purple-900 text-white" : "bg-white border-purple-100 text-gray-700"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <label htmlFor="ind-filter" className="text-xs text-gray-500 shrink-0">
+                產業
+              </label>
+              <select
+                id="ind-filter"
+                value={industryFilter}
+                onChange={(e) => setIndustryFilter(e.target.value)}
+                className="flex-1 text-sm border border-purple-100 bg-white px-2 py-1.5"
+              >
+                <option value="">全部產業</option>
+                {INDUSTRIES.map((i) => (
+                  <option key={i} value={i}>
+                    {i}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="mt-2 text-xs text-gray-500">
+              {filtering ? `符合篩選 ${filtered.length} 位` : `共 ${recommendations.length} 位`}
+              {filtered.length > LIST_LIMIT && `，先列出前 ${LIST_LIMIT} 位`}
+            </div>
+          </div>
+        )}
+
+        {!loading && recommendations.length > 0 && filtered.length === 0 && (
+          <div className="bg-white border border-purple-100 p-6 text-center text-sm text-gray-500">
+            沒有符合篩選的關鍵夥伴
+            <div className="mt-3">
+              <button
+                onClick={() => {
+                  setFilter("all");
+                  setIndustryFilter("");
+                }}
+                className="text-purple-600 underline underline-offset-2"
+              >
+                清除篩選
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 推薦清單 */}
         <div className="space-y-4">
-          {recommendations.map((p, idx) => {
+          {shown.map((p, idx) => {
             const unlock = unlocks[p.id] || { stage: "idle" };
-            const top = idx === 0 && recommendations.length > 1;
+            const top = idx === 0 && shown.length > 1 && !filtering;
 
             return (
               <div
@@ -658,6 +746,9 @@ export default function Discover() {
                           <span className="ek-seal">超級夥伴</span>
                         ) : (
                           <span className="ek-tag">關鍵夥伴</span>
+                        )}
+                        {contacted.has(p.id) && (
+                          <span className="text-[11px] text-gray-500 border border-gray-200 px-1.5 py-0.5">已連繫過</span>
                         )}
                       </div>
                     </div>

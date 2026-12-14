@@ -110,14 +110,23 @@ interface FinderSeek {
   note: string | null;
 }
 interface FinderRow {
+  id?: string | null;
   name: string | null;
   company: string | null;
   role: string | null;
+  bio?: string | null;
   seeks: FinderSeek[] | null;
+  offers?: FinderSeek[] | null;
   created_at: string;
 }
 
 const LIST_PREVIEW = 5;
+
+// 「想合作」裡一筆人脈資料的條件文字（沒選的項目算不限）
+function finderEntryText(e: FinderSeek): string {
+  const part = (list: string[] | null) => (list && list.length > 0 ? list.join("、") : "不限");
+  return [part(e.regions), part(e.industries), part(e.departments), e.level ? levelLabel(e.level) : "不限"].join("｜");
+}
 
 function roleText(r: string | null | undefined): string {
   return r === "sales" ? "業務" : r === "vendor" ? "廠商" : r === "both" ? "業務＋廠商" : "";
@@ -149,6 +158,7 @@ export default function Member() {
   const [finders, setFinders] = useState<FinderRow[]>([]);
   const [showAllUnlocks, setShowAllUnlocks] = useState(false);
   const [showAllFinders, setShowAllFinders] = useState(false);
+  const [finderOpen, setFinderOpen] = useState<Record<string, boolean>>({});
   const [copiedLineId, setCopiedLineId] = useState<string | null>(null);
 
   async function loadProfile(uid: string) {
@@ -517,7 +527,7 @@ export default function Member() {
                 <div className="text-sm font-bold text-purple-900">想合作</div>
                 <span className="text-xs text-gray-400">{finders.length} 位</span>
               </div>
-              <p className="text-[11px] text-gray-400 mb-3">這些人對你按了「立即連繫」、取得你的 LINE，可能會主動加你</p>
+              <p className="text-[11px] text-gray-400 mb-3">這些人對你按了「立即連繫」、取得你的聯絡方式，可能會主動聯繫你</p>
               {finders.length === 0 ? (
                 <p className="text-xs text-gray-400 py-2">還沒有人連繫你</p>
               ) : (
@@ -554,6 +564,53 @@ export default function Member() {
                           </div>
                         )}
                         {firstSeek && firstSeek.note && <p className="text-[11px] text-gray-500 mt-1">「{firstSeek.note}」</p>}
+                        {f.name && (
+                          <button
+                            onClick={() => setFinderOpen((prev) => ({ ...prev, [`${f.created_at}-${i}`]: !prev[`${f.created_at}-${i}`] }))}
+                            aria-expanded={!!finderOpen[`${f.created_at}-${i}`]}
+                            className="mt-2 text-xs text-purple-600 underline underline-offset-2"
+                          >
+                            {finderOpen[`${f.created_at}-${i}`] ? "收合詳細資料" : "看他的詳細資料"}
+                          </button>
+                        )}
+                        {finderOpen[`${f.created_at}-${i}`] && (
+                          <div className="mt-2 bg-purple-50 border border-purple-100 p-3 space-y-3 text-xs">
+                            <div>
+                              <div className="text-gray-500 mb-0.5">自我介紹</div>
+                              <div className="text-gray-900 leading-relaxed whitespace-pre-wrap">{f.bio || "未填寫"}</div>
+                            </div>
+                            {(
+                              [
+                                ["他的找人脈資料庫", f.seeks || []],
+                                ["他的介紹人脈資料庫", f.offers || []],
+                              ] as [string, FinderSeek[]][]
+                            ).map(([label, list]) => (
+                              <div key={label}>
+                                <div className="text-gray-500 mb-1">{label}</div>
+                                {list.length === 0 ? (
+                                  <div className="text-gray-400">沒有登錄</div>
+                                ) : (
+                                  <ol className="space-y-1.5">
+                                    {list.map((e, k) => (
+                                      <li key={k} className="text-gray-900 leading-relaxed">
+                                        <span className="text-gray-400 mr-1">{k + 1}.</span>
+                                        {finderEntryText(e)}
+                                        {e.note && e.note.trim() && (
+                                          <div className="mt-0.5 text-gray-600 border-l-2 border-gold-400 pl-2 whitespace-pre-wrap">
+                                            {e.note.trim()}
+                                          </div>
+                                        )}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                )}
+                              </div>
+                            ))}
+                            <p className="text-[11px] text-gray-500">
+                              想主動聯繫他，到自動媒合頁找到他按「立即連繫」。
+                            </p>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

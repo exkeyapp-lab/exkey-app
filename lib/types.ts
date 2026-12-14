@@ -30,7 +30,8 @@ export const DEPARTMENTS = [
 // ==================== 產業 / 地區（沿用既有清單） ====================
 export const INDUSTRIES = [
   "半導體", "電子製造", "面板", "醫療器材",
-  "食品", "化工材料", "機械設備", "消費品", "其他"
+  "食品", "化工材料", "機械設備", "消費品",
+  "軟體／資訊服務", "物流", "其他"
 ];
 
 // 全台 22 地區（由北到南、東部、離島）。要全選就選「不限」
@@ -40,12 +41,30 @@ export const REGIONS = [
   "高雄", "屏東", "宜蘭", "花蓮", "台東", "澎湖", "金門", "連江"
 ];
 
+// 地區快選：一次選一整區（再按一次取消）。只是選取的捷徑，存起來仍是各縣市
+export const REGION_GROUPS: { label: string; regions: string[] }[] = [
+  { label: "北北基", regions: ["基隆", "台北", "新北"] },
+  { label: "桃竹苗", regions: ["桃園", "新竹市", "新竹縣", "苗栗"] },
+  { label: "中彰投", regions: ["台中", "彰化", "南投"] },
+  { label: "雲嘉南", regions: ["雲林", "嘉義市", "嘉義縣", "台南"] },
+  { label: "高屏", regions: ["高雄", "屏東"] },
+  { label: "宜花東", regions: ["宜蘭", "花蓮", "台東"] },
+  { label: "離島", regions: ["澎湖", "金門", "連江"] },
+];
+
+// 按一個快選：整區都已選 → 整區取消；否則把整區補齊
+export function toggleRegionGroup(selected: string[], group: string[]): string[] {
+  const all = group.every((r) => selected.includes(r));
+  if (all) return selected.filter((r) => !group.includes(r));
+  return [...selected, ...group.filter((r) => !selected.includes(r))];
+}
+
 // ==================== 一組人脈條件（找人脈／介紹人脈共用結構） ====================
 export interface NetworkSide {
   industries: string[];       // 空陣列 = 不限
   regions: string[];          // 空陣列 = 不限
-  departments: string[];      // 空陣列 = 不限（不含「其他」自填文字，見 customDepartment）
-  customDepartment: string;   // 「其他」自行填寫的部門（選填）
+  departments: string[];      // 空陣列 = 不限（不含自填文字，見 customDepartment）
+  customDepartment: string;   // 舊資料自行填寫的部門。自填的字配不到別人，新表單已不提供，只為了讀舊資料保留
   level: number;               // 0 = 不限；1~4 為層級
   note: string;                // 一句話說明（選填）
 }

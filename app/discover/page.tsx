@@ -302,6 +302,8 @@ export default function Discover() {
   const [inviteFallback, setInviteFallback] = useState<string | null>(null);
   const [hasEntries, setHasEntries] = useState(true);
   const [detailOpen, setDetailOpen] = useState<Record<string, boolean>>({});
+  // 每位會員留了哪幾種聯絡方式（只有種類，沒有內容）
+  const [kinds, setKinds] = useState<Record<string, string[]>>({});
 
   async function refreshWallet() {
     const { data } = await supabase.rpc("get_my_wallet");
@@ -408,6 +410,12 @@ export default function Discover() {
         .slice(0, LIST_LIMIT);
 
       setRecommendations(scored);
+      // 連繫前先讓人知道對方留了哪幾種聯絡方式（失敗就不顯示，不影響其他功能）
+      if (scored.length > 0) {
+        supabase.rpc("contact_kinds", { p_ids: scored.map((r) => r.id) }).then(({ data: k }) => {
+          if (k) setKinds(k as Record<string, string[]>);
+        });
+      }
       setLoading(false);
     }
     load();
@@ -718,6 +726,17 @@ export default function Discover() {
                           )}
                           。連繫過的關鍵夥伴之後免費查看，不重複扣點。
                         </p>
+                        {kinds[p.id] && (
+                          <p className="text-xs text-gray-700 mb-4 -mt-2">
+                            {kinds[p.id].length > 0 ? (
+                              <>
+                                對方留有：<span className="font-semibold text-purple-900">{kinds[p.id].join("、")}</span>
+                              </>
+                            ) : (
+                              <span className="text-gold-900 font-semibold">對方目前沒有留聯絡方式，連繫後可能拿不到資料</span>
+                            )}
+                          </p>
+                        )}
                         <div className="flex gap-2">
                           <button
                             onClick={() => setUnlock(p.id, { stage: "idle" })}

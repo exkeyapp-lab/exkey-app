@@ -6,7 +6,16 @@
 // 我的一筆「找人脈」明細，和對方的一筆「介紹人脈」明細，四個項目都對得上才算媒合一筆。
 // 層級是「以上」的意思：我找經理級，對方能介紹經理級或更高的都算。
 
-import { REGIONS, INDUSTRIES, DEPARTMENTS, JOB_LEVELS, levelLabel, type NetworkEntry } from "./types";
+import {
+  REGIONS,
+  INDUSTRIES,
+  DEPARTMENTS,
+  JOB_LEVELS,
+  levelLabel,
+  normalizeIndustries,
+  industryLabels,
+  type NetworkEntry,
+} from "./types";
 
 export interface DetailRow {
   region: string;
@@ -40,7 +49,7 @@ function makeAxes(regions: string[], industries: string[], departments: string[]
 export function entryAxes(e: NetworkEntry): Axes {
   return makeAxes(
     e.regions && e.regions.length > 0 ? e.regions : REGIONS,
-    e.industries && e.industries.length > 0 ? e.industries : INDUSTRIES,
+    e.industries && e.industries.length > 0 ? normalizeIndustries(e.industries) : INDUSTRIES,
     e.departments && e.departments.length > 0 ? e.departments : DEPARTMENTS,
     e.level && e.level > 0 ? [levelLabel(e.level)] : ALL_LEVEL_VALUES.map((v) => levelLabel(v))
   );
@@ -74,7 +83,7 @@ function levelOverlap(seekLevel: number, offerLevel: number): string[] {
 export function matchAxes(seek: NetworkEntry, offer: NetworkEntry): Axes {
   return makeAxes(
     overlap(seek.regions, offer.regions, REGIONS),
-    overlap(seek.industries, offer.industries, INDUSTRIES),
+    overlap(normalizeIndustries(seek.industries), normalizeIndustries(offer.industries), INDUSTRIES),
     overlap(seek.departments, offer.departments, DEPARTMENTS),
     levelOverlap(seek.level, offer.level)
   );
@@ -140,7 +149,7 @@ export function entrySummary(e: NetworkEntry): string {
   const part = (list: string[] | null, unit: string) =>
     list && list.length > 0 ? list.join("、") : `不限${unit}`;
   return [
-    part(e.industries, "產業"),
+    part(industryLabels(e.industries), "產業"),
     part(e.regions, "地區"),
     part(e.departments, "部門"),
     e.level && e.level > 0 ? `${levelLabel(e.level)}` : "不限層級",

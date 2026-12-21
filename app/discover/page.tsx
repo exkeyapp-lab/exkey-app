@@ -10,7 +10,7 @@ import {
   PUBLIC_PROFILE_COLUMNS,
   ENTRY_COLUMNS,
   contactItems,
-  INDUSTRIES,
+  INDUSTRY_GROUPS,
   type Contacts,
   type PublicProfile,
   type NetworkEntry,
@@ -208,7 +208,7 @@ function MatchBlock({
 }
 
 // 對方的詳細資料：自我介紹＋他登錄的每一筆找人脈、介紹人脈與補充說明。
-// 聯絡方式（LINE ID、手機、電話、Email）不在這裡，要按「立即連繫」才取得。
+// 聯絡方式不在這裡，要按「立即連繫」才取得。
 function EntryLines({ label, list, tone }: { label: string; list: NetworkEntry[]; tone: "offer" | "seek" }) {
   const head = tone === "offer" ? "bg-purple-900 text-white" : "bg-gold-600 text-purple-900";
   return (
@@ -475,7 +475,11 @@ export default function Discover() {
     if (filter === "mutual" && !r.mutual) return false;
     if (filter === "new" && contacted.has(r.id)) return false;
     if (industryFilter) {
-      const hit = [...r.toMe, ...r.fromMe].some((a) => a.industries.includes(industryFilter));
+      // 選母分類（值以 @ 開頭）就是底下任何一個子分類有媒合都算
+      const wanted = industryFilter.startsWith("@")
+        ? INDUSTRY_GROUPS.find((g) => g.label === industryFilter.slice(1))?.items || []
+        : [industryFilter];
+      const hit = [...r.toMe, ...r.fromMe].some((a) => a.industries.some((i) => wanted.includes(i)));
       if (!hit) return false;
     }
     return true;
@@ -674,10 +678,15 @@ export default function Discover() {
                 className="flex-1 text-sm border border-purple-100 bg-white px-2 py-1.5"
               >
                 <option value="">全部產業</option>
-                {INDUSTRIES.map((i) => (
-                  <option key={i} value={i}>
-                    {i}
-                  </option>
+                {INDUSTRY_GROUPS.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.items.length > 1 && <option value={`@${g.label}`}>{g.label}（整類）</option>}
+                    {g.items.map((i) => (
+                      <option key={i} value={i}>
+                        {i}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -820,9 +829,7 @@ export default function Discover() {
                         {kinds[p.id] && (
                           <p className="text-xs text-gray-700 mb-4 -mt-2">
                             {kinds[p.id].length > 0 ? (
-                              <>
-                                對方留有：<span className="font-semibold text-purple-900">{kinds[p.id].join("、")}</span>
-                              </>
+                              <>對方已留聯絡方式</>
                             ) : (
                               <span className="text-gold-900 font-semibold">對方目前沒有留聯絡方式，連繫後可能拿不到資料</span>
                             )}

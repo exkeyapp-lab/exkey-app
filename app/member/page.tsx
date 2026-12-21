@@ -10,6 +10,7 @@ import { entryAxes, entryCount, sliceRows } from "@/lib/match";
 import {
   levelLabel,
   contactItems,
+  industryLabels,
   PUBLIC_PROFILE_COLUMNS,
   ENTRY_COLUMNS,
   type PublicProfile,
@@ -125,7 +126,7 @@ const LIST_PREVIEW = 5;
 // 「想合作」裡一筆人脈資料的條件文字（沒選的項目算不限）
 function finderEntryText(e: FinderSeek): string {
   const part = (list: string[] | null) => (list && list.length > 0 ? list.join("、") : "不限");
-  return [part(e.regions), part(e.industries), part(e.departments), e.level ? levelLabel(e.level) : "不限"].join("｜");
+  return [part(e.regions), part(industryLabels(e.industries)), part(e.departments), e.level ? levelLabel(e.level) : "不限"].join("｜");
 }
 
 function roleText(r: string | null | undefined): string {
@@ -236,7 +237,7 @@ export default function Member() {
 
   // 一筆人脈資料的條件標籤；全部不限時明講「不限」
   function EntryTags({ e }: { e: NetworkEntry }) {
-    const items = [...(e.industries || []), ...(e.regions || []), ...(e.departments || [])];
+    const items = [...industryLabels(e.industries), ...(e.regions || []), ...(e.departments || [])];
     const lv = e.level || 0;
     if (items.length === 0 && lv === 0) {
       return <span className="text-xs text-gray-400">產業、地區、部門、層級皆不限</span>;
@@ -536,7 +537,7 @@ export default function Member() {
                     const firstSeek = (f.seeks || [])[0];
                     const seekTags = firstSeek
                       ? [
-                          ...(firstSeek.industries || []),
+                          ...industryLabels(firstSeek.industries),
                           ...(firstSeek.regions || []),
                           ...(firstSeek.departments || []),
                           ...(firstSeek.level ? [levelLabel(firstSeek.level)] : []),

@@ -584,7 +584,7 @@ export default function Admin() {
                             </div>
                             {m.line_id !== undefined && (
                               <div>
-                                <span className="text-gray-400">LINE ID：</span>
+                                <span className="text-gray-400">聯絡方式：</span>
                                 {m.line_id || "未填"}
                               </div>
                             )}

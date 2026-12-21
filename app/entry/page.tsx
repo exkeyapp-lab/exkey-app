@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import {
-  INDUSTRIES,
+  INDUSTRY_GROUPS,
+  toggleIndustryGroup,
   REGIONS,
   DEPARTMENTS,
   REGION_GROUPS,
@@ -32,6 +33,7 @@ function ChipGroup({
   selected,
   onChange,
   groups,
+  sections,
   extra,
 }: {
   title: string;
@@ -40,6 +42,7 @@ function ChipGroup({
   selected: string[];
   onChange: (next: string[]) => void;
   groups?: { label: string; regions: string[] }[];
+  sections?: { label: string; items: string[] }[];
   extra?: React.ReactNode;
 }) {
   function toggle(v: string) {
@@ -70,6 +73,61 @@ function ChipGroup({
           })}
         </div>
       )}
+      {sections ? (
+        <div>
+          <button
+            onClick={() => onChange([])}
+            className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+              selected.length === 0
+                ? "bg-purple-600 text-white"
+                : "bg-white border border-gray-200 text-gray-600 hover:border-purple-400"
+            }`}
+          >
+            不限
+          </button>
+          <div className="mt-4 space-y-4">
+            {sections.map((g) => {
+              const picked = g.items.filter((i) => selected.includes(i)).length;
+              const all = picked === g.items.length;
+              return (
+                <div key={g.label} className="border-l-4 border-purple-900 pl-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-sm font-bold text-purple-900">
+                      {g.label}
+                      {picked > 0 && <span className="ml-2 text-xs font-normal text-gray-500">已選 {picked}</span>}
+                    </div>
+                    {g.items.length > 1 && (
+                      <button
+                        onClick={() => onChange(toggleIndustryGroup(selected, g.items))}
+                        className={`px-3 py-1 text-xs border transition ${
+                          all ? "bg-gold-600 border-gold-600 text-purple-900 font-semibold" : "bg-white border-gold-400 text-gold-900"
+                        }`}
+                      >
+                        {all ? "取消整類" : "整類全選"}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {g.items.map((opt) => (
+                      <button
+                        key={opt}
+                        onClick={() => toggle(opt)}
+                        className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+                          selected.includes(opt)
+                            ? "bg-purple-600 text-white"
+                            : "bg-white border border-gray-200 text-gray-600 hover:border-purple-400"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => onChange([])}
@@ -91,6 +149,7 @@ function ChipGroup({
           </button>
         ))}
       </div>
+      )}
       {extra}
     </div>
   );
@@ -224,7 +283,8 @@ export default function EntryEditor() {
             <ChipGroup
               title="產業"
               hint={isSeek ? "想認識哪些產業的關鍵人？" : "你認識的關鍵人屬於哪些產業？"}
-              options={INDUSTRIES}
+              options={[]}
+              sections={INDUSTRY_GROUPS}
               selected={side.industries}
               onChange={(v) => setSide((s) => ({ ...s, industries: v }))}
             />

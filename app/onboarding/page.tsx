@@ -7,7 +7,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import {
-  INDUSTRIES,
+  INDUSTRY_GROUPS,
+  toggleIndustryGroup,
+  mergeContacts,
+  CONTACT_MAX,
   REGIONS,
   DEPARTMENTS,
   REGION_GROUPS,
@@ -112,6 +115,7 @@ function DimensionPicker({
   onClear,
   onSet,
   groups,
+  sections,
   extra,
 }: {
   title: string;
@@ -122,6 +126,7 @@ function DimensionPicker({
   onClear: () => void;
   onSet?: (next: string[]) => void;
   groups?: { label: string; regions: string[] }[];
+  sections?: { label: string; items: string[] }[];
   extra?: React.ReactNode;
 }) {
   return (
@@ -149,6 +154,61 @@ function DimensionPicker({
           </div>
         </div>
       )}
+      {sections && onSet ? (
+        <div>
+          <button
+            onClick={onClear}
+            className={`px-4 py-2 rounded-full text-sm transition ${
+              selected.length === 0
+                ? "bg-purple-600 text-white"
+                : "bg-white border border-gray-200 text-gray-600 hover:border-purple-400"
+            }`}
+          >
+            不限
+          </button>
+          <div className="mt-4 space-y-4">
+            {sections.map((g) => {
+              const picked = g.items.filter((i) => selected.includes(i)).length;
+              const all = picked === g.items.length;
+              return (
+                <div key={g.label} className="border-l-4 border-purple-900 pl-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-sm font-bold text-purple-900">
+                      {g.label}
+                      {picked > 0 && <span className="ml-2 text-xs font-normal text-gray-500">已選 {picked}</span>}
+                    </div>
+                    {g.items.length > 1 && (
+                      <button
+                        onClick={() => onSet(toggleIndustryGroup(selected, g.items))}
+                        className={`px-3 py-1 text-xs border transition ${
+                          all ? "bg-gold-600 border-gold-600 text-purple-900 font-semibold" : "bg-white border-gold-400 text-gold-900"
+                        }`}
+                      >
+                        {all ? "取消整類" : "整類全選"}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {g.items.map((opt) => (
+                      <button
+                        key={opt}
+                        onClick={() => onToggle(opt)}
+                        className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+                          selected.includes(opt)
+                            ? "bg-purple-600 text-white"
+                            : "bg-white border border-gray-200 text-gray-600 hover:border-purple-400"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="flex flex-wrap gap-2">
         <button
           onClick={onClear}
@@ -174,6 +234,7 @@ function DimensionPicker({
           </button>
         ))}
       </div>
+      )}
       {extra}
       <p className="text-sm text-gray-500 mt-4">
         {selected.length === 0 ? "目前設定：不限" : `已選擇 ${selected.length} 項`}
@@ -356,17 +417,11 @@ export default function Onboarding() {
       bio: (p.bio as string) || "",
       line_id: (p.line_id as string) || "",
     }));
-    // 手機、電話、Email 另外存，分開讀
+    // 舊資料分成四欄（LINE、手機、電話、Email），合成一欄帶進來；儲存後就只剩這一欄
     const { data: c } = await supabase.rpc("my_contacts");
     if (c) {
-      const cc = c as Record<string, string | null>;
-      setData((prev) => ({
-        ...prev,
-        line_id: cc.line_id || prev.line_id,
-        contact_mobile: cc.mobile || "",
-        contact_phone: cc.phone || "",
-        contact_email: cc.email || "",
-      }));
+      const merged = mergeContacts(c as Record<string, string | null>);
+      if (merged) setData((prev) => ({ ...prev, line_id: merged }));
     }
     setAgreedTerms(true);
     setEditMode(true);
@@ -408,15 +463,11 @@ export default function Onboarding() {
 
   // 聯絡方式：四種至少留一種
   function hasAnyContact(d: OnboardingData) {
-    return [d.line_id, d.contact_mobile, d.contact_phone, d.contact_email].some((v) => (v || "").trim().length > 0);
+    return (d.line_id || "").trim().length > 0;
   }
+  // 只有一欄。另外三個舊欄位送空字串，把舊資料清掉，避免同一個號碼顯示兩次
   function contactPayload(d: OnboardingData) {
-    return {
-      line_id: (d.line_id || "").trim(),
-      mobile: (d.contact_mobile || "").trim(),
-      phone: (d.contact_phone || "").trim(),
-      email: (d.contact_email || "").trim(),
-    };
+    return { line_id: (d.line_id || "").trim().slice(0, CONTACT_MAX), mobile: "", phone: "", email: "" };
   }
 
   // 把表單資料整理成要存進 profiles 的欄位
@@ -475,7 +526,7 @@ export default function Onboarding() {
       return;
     }
 
-    // 聯絡方式（LINE ID、手機、電話、Email）
+    // 聯絡方式（一欄）
     try {
       await supabase.rpc("set_my_contacts", { p: contactPayload(d) });
     } catch {}
@@ -898,10 +949,12 @@ export default function Onboarding() {
           <DimensionPicker
             title="你想找的產業？"
             subtitle="想認識哪些產業的關鍵人？選「不限」等於所有產業"
-            options={INDUSTRIES}
+            options={[]}
+            sections={INDUSTRY_GROUPS}
             selected={data.seek.industries}
             onToggle={(v) => toggleSeek("industries", v)}
             onClear={() => setData((p) => ({ ...p, seek: { ...p.seek, industries: [] } }))}
+            onSet={(next) => setData((p) => ({ ...p, seek: { ...p.seek, industries: next } }))}
           />
         )}
 
@@ -990,10 +1043,12 @@ export default function Onboarding() {
           <DimensionPicker
             title="你能介紹的產業？"
             subtitle="你認識的關鍵人屬於哪些產業？不確定就選「不限」"
-            options={INDUSTRIES}
+            options={[]}
+            sections={INDUSTRY_GROUPS}
             selected={data.offer.industries}
             onToggle={(v) => toggleOffer("industries", v)}
             onClear={() => setData((p) => ({ ...p, offer: { ...p.offer, industries: [] } }))}
+            onSet={(next) => setData((p) => ({ ...p, offer: { ...p.offer, industries: next } }))}
           />
         )}
 
@@ -1050,60 +1105,43 @@ export default function Onboarding() {
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-1">留下聯絡方式</h1>
             <p className="text-sm text-gray-500 mb-6">
-              LINE ID、手機、電話、Email 至少留一種，可以多留。只有對你按下「立即連繫」的會員看得到
+              LINE、手機、電話、Email 都可以，想留哪幾種就寫在同一欄。只有對你按下「立即連繫」的會員看得到
             </p>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">LINE ID</label>
-                <input
-                  type="text"
-                  value={data.line_id}
-                  onChange={(e) => setData({ ...data, line_id: e.target.value })}
-                  placeholder="例：mike_chen_tw"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
-                />
-                <p className="text-xs text-gray-400 mt-1">在 LINE 的「設定 → 個人檔案 → ID」可以找到</p>
+            <div>
+              <label htmlFor="contact" className="block text-sm font-medium text-gray-700 mb-1">
+                聯絡方式
+              </label>
+              <textarea
+                id="contact"
+                rows={2}
+                maxLength={CONTACT_MAX}
+                value={data.line_id}
+                onChange={(e) => setData({ ...data, line_id: e.target.value })}
+                placeholder="例：LINE mike_chen／0912-345-678"
+                className="w-full px-4 py-3 border border-gray-200 focus:border-purple-600 outline-none resize-none"
+              />
+              <div className="flex items-start justify-between gap-3 mt-1">
+                <p className="text-xs text-gray-400 leading-relaxed">
+                  請寫清楚是哪一種，例如「LINE mike_chen」，對方才知道怎麼找你
+                </p>
+                <span className="text-xs text-gray-400 shrink-0">
+                  {data.line_id.length}/{CONTACT_MAX}
+                </span>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">手機</label>
-                <input
-                  type="tel"
-                  value={data.contact_mobile}
-                  onChange={(e) => setData({ ...data, contact_mobile: e.target.value })}
-                  placeholder="例：0912-345-678"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">電話</label>
-                <input
-                  type="tel"
-                  value={data.contact_phone}
-                  onChange={(e) => setData({ ...data, contact_phone: e.target.value })}
-                  placeholder="例：03-555-1234 分機 12"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input
-                  type="email"
-                  value={data.contact_email}
-                  onChange={(e) => setData({ ...data, contact_email: e.target.value })}
-                  placeholder="you@example.com"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
-                />
-                {(loginEmail || email.trim()) && data.contact_email.trim() !== (loginEmail || email.trim()) && (
-                  <button
-                    type="button"
-                    onClick={() => setData({ ...data, contact_email: loginEmail || email.trim() })}
-                    className="mt-2 text-xs text-purple-600 underline underline-offset-2"
-                  >
-                    直接用登入的 Email（{loginEmail || email.trim()}）
-                  </button>
-                )}
-              </div>
-              {!hasAnyContact(data) && <p className="text-xs text-gold-900">請至少留一種聯絡方式</p>}
+              {(loginEmail || email.trim()) && !data.line_id.includes(loginEmail || email.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const mail = loginEmail || email.trim();
+                    const cur = data.line_id.trim();
+                    setData({ ...data, line_id: (cur ? `${cur}／${mail}` : mail).slice(0, CONTACT_MAX) });
+                  }}
+                  className="mt-2 text-xs text-purple-600 underline underline-offset-2"
+                >
+                  加上登入的 Email（{loginEmail || email.trim()}）
+                </button>
+              )}
+              {!hasAnyContact(data) && <p className="text-xs text-gold-900 mt-2">請留下聯絡方式</p>}
             </div>
 
             {!userId && !editMode && (
@@ -1120,7 +1158,7 @@ export default function Onboarding() {
                     />
                     <p className="text-xs text-gray-400 mt-2 text-center">
                       {!hasAnyContact(data) || !agreedTerms
-                        ? "先留一種聯絡方式、勾選下方同意條款，就能用 Google 建立帳號"
+                        ? "先留聯絡方式、勾選下方同意條款，就能用 Google 建立帳號"
                         : "用 Google 建立帳號會直接完成建檔"}
                     </p>
                     <div className="flex items-center gap-3 my-4 text-xs text-gray-400">

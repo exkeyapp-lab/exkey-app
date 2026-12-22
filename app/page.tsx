@@ -7,10 +7,10 @@ import Link from "next/link";
 
 // 示意用的存摺列（非真實會員資料）
 const SAMPLE_ROWS = [
-  ["新竹市", "半導體製造", "採購", "經理級"],
-  ["新竹市", "半導體製造", "採購", "高階主管"],
-  ["新竹縣", "半導體封裝測試", "採購", "經理級"],
-  ["台南", "半導體製造", "廠務", "經理級"],
+  ["新竹市", "半導體・半導體製造", "採購", "經理級"],
+  ["新竹市", "半導體・半導體製造", "採購", "高階主管"],
+  ["新竹縣", "半導體・IC封裝", "採購", "經理級"],
+  ["台南", "半導體・半導體製造", "廠務/工務", "經理級"],
 ];
 
 const STEPS = [
@@ -45,7 +45,7 @@ export default function Home() {
 
         <div className="max-w-5xl mx-auto px-5 pt-12 pb-14 grid md:grid-cols-[1.05fr_0.95fr] gap-10 md:gap-12 items-center">
           <div>
-            <p className="text-sm text-gold-400 mb-4">業務與廠商的關鍵人脈網</p>
+            <p className="text-sm text-gold-400 mb-4">業務人員的關鍵人脈網</p>
             <h1 className="text-[44px] md:text-[64px] font-extrabold leading-[1.1]">
               沒關係
               <br />
@@ -77,7 +77,7 @@ export default function Home() {
               <div>
                 <div className="text-[11px] text-gray-500">自動媒合結果（示意，非真實會員）</div>
                 <div className="mt-1 text-lg font-bold text-purple-900">陳先生</div>
-                <div className="text-sm text-gray-500">業務・設備代理商</div>
+                <div className="text-sm text-gray-500">設備代理商</div>
               </div>
               <div className="text-right">
                 <span className="ek-seal">超級夥伴</span>
@@ -171,15 +171,15 @@ export default function Home() {
       <section className="max-w-5xl mx-auto px-5 py-14">
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-purple-900 text-white p-6 border-l-4 border-gold-600">
-            <h3 className="font-bold text-gold-400 mb-2">如果你是業務</h3>
+            <h3 className="font-bold text-gold-400 mb-2">如果你想找人脈</h3>
             <p className="text-sm text-purple-100 leading-relaxed">
-              你有客戶通路，想找好產品代理。登錄找人脈，讓能介紹廠商窗口的會員找到你。
+              拓展業務卡在找不到關鍵人。登錄你想找的地區、產業、部門、層級，系統自動媒合能介紹的會員。
             </p>
           </div>
           <div className="bg-gold-100 p-6 border-l-4 border-purple-900">
-            <h3 className="font-bold text-purple-900 mb-2">如果你是廠商</h3>
+            <h3 className="font-bold text-purple-900 mb-2">如果你能介紹人脈</h3>
             <p className="text-sm text-gray-800 leading-relaxed">
-              你有好產品，想打進市場。登錄找人脈，讓有通路、有客戶關係的業務找到你。
+              你熟識的人脈，可能正是別人需要的關鍵人。登錄出來，讓需要的會員找到你，合作方式由你們自己談。
             </p>
           </div>
         </div>

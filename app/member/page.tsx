@@ -11,6 +11,7 @@ import {
   levelLabel,
   contactItems,
   industryLabels,
+  normalizeDepartments,
   PUBLIC_PROFILE_COLUMNS,
   ENTRY_COLUMNS,
   type PublicProfile,
@@ -25,7 +26,7 @@ function buildInviteMessage(senderName: string, code: string, link: string): str
   return [
     `${senderName} 邀請你加入 ExKey 關鍵人脈`,
     "",
-    "ExKey 是一個讓業務與廠商互相介紹人脈的平台：依產業、地區、部門、層級自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。",
+    "ExKey 是業務人員的人脈平台，會員互相介紹人脈：依產業、地區、部門、層級自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。",
     "",
     `用我的推薦碼註冊，我們各得 5 點信用點數（可用來連繫關鍵夥伴）`,
     `推薦碼：${code}`,
@@ -126,12 +127,9 @@ const LIST_PREVIEW = 5;
 // 「想合作」裡一筆人脈資料的條件文字（沒選的項目算不限）
 function finderEntryText(e: FinderSeek): string {
   const part = (list: string[] | null) => (list && list.length > 0 ? list.join("、") : "不限");
-  return [part(e.regions), part(industryLabels(e.industries)), part(e.departments), e.level ? levelLabel(e.level) : "不限"].join("｜");
+  return [part(e.regions), part(industryLabels(e.industries)), part(normalizeDepartments(e.departments)), e.level ? levelLabel(e.level) : "不限"].join("｜");
 }
 
-function roleText(r: string | null | undefined): string {
-  return r === "sales" ? "業務" : r === "vendor" ? "廠商" : r === "both" ? "業務＋廠商" : "";
-}
 
 interface ReferralInfo {
   code: string | null;
@@ -237,7 +235,7 @@ export default function Member() {
 
   // 一筆人脈資料的條件標籤；全部不限時明講「不限」
   function EntryTags({ e }: { e: NetworkEntry }) {
-    const items = [...industryLabels(e.industries), ...(e.regions || []), ...(e.departments || [])];
+    const items = [...industryLabels(e.industries), ...(e.regions || []), ...normalizeDepartments(e.departments)];
     const lv = e.level || 0;
     if (items.length === 0 && lv === 0) {
       return <span className="text-xs text-gray-400">產業、地區、部門、層級皆不限</span>;
@@ -426,8 +424,7 @@ export default function Member() {
                 </div>
               </div>
               <div className="text-sm text-gray-500">
-                {profile.role === "sales" ? "業務" : profile.role === "vendor" ? "廠商" : "業務+廠商"}
-                {profile.company ? `・${profile.company}` : ""}
+                {profile.company || ""}
               </div>
               {profile.bio && <p className="text-sm text-gray-600 mt-2">{profile.bio}</p>}
             </div>
@@ -478,7 +475,7 @@ export default function Member() {
                           {!u.is_active && <span className="ml-1.5 text-[10px] text-gray-400 font-normal">已停用</span>}
                         </div>
                         <div className="text-xs text-gray-500 truncate">
-                          {[roleText(u.role), u.company].filter(Boolean).join("・")}
+                          {u.company || ""}
                         </div>
                         <div className="mt-1 space-y-0.5">
                           {contactItems(u).length === 0 ? (
@@ -549,7 +546,7 @@ export default function Member() {
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-gray-900 truncate">{f.name || "（已刪除的會員）"}</div>
                             <div className="text-xs text-gray-500 truncate">
-                              {[roleText(f.role), f.company].filter(Boolean).join("・")}
+                              {f.company || ""}
                             </div>
                           </div>
                           <span className="text-[10px] text-gray-400 shrink-0">{f.created_at.slice(0, 10)}</span>

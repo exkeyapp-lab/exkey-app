@@ -13,7 +13,9 @@ import {
   JOB_LEVELS,
   levelLabel,
   normalizeIndustries,
+  normalizeDepartments,
   industryLabels,
+  industryName,
   type NetworkEntry,
 } from "./types";
 
@@ -50,7 +52,7 @@ export function entryAxes(e: NetworkEntry): Axes {
   return makeAxes(
     e.regions && e.regions.length > 0 ? e.regions : REGIONS,
     e.industries && e.industries.length > 0 ? normalizeIndustries(e.industries) : INDUSTRIES,
-    e.departments && e.departments.length > 0 ? e.departments : DEPARTMENTS,
+    e.departments && e.departments.length > 0 ? normalizeDepartments(e.departments) : DEPARTMENTS,
     e.level && e.level > 0 ? [levelLabel(e.level)] : ALL_LEVEL_VALUES.map((v) => levelLabel(v))
   );
 }
@@ -84,7 +86,7 @@ export function matchAxes(seek: NetworkEntry, offer: NetworkEntry): Axes {
   return makeAxes(
     overlap(seek.regions, offer.regions, REGIONS),
     overlap(normalizeIndustries(seek.industries), normalizeIndustries(offer.industries), INDUSTRIES),
-    overlap(seek.departments, offer.departments, DEPARTMENTS),
+    overlap(normalizeDepartments(seek.departments), normalizeDepartments(offer.departments), DEPARTMENTS),
     levelOverlap(seek.level, offer.level)
   );
 }
@@ -138,7 +140,7 @@ export function sliceRows(list: Axes[], from: number, limit: number): DetailRow[
               continue;
             }
             if (out.length >= limit) return out;
-            out.push({ region, industry, department, level });
+            out.push({ region, industry: industryName(industry), department, level });
           }
   }
   return out;
@@ -151,7 +153,7 @@ export function entrySummary(e: NetworkEntry): string {
   return [
     part(industryLabels(e.industries), "產業"),
     part(e.regions, "地區"),
-    part(e.departments, "部門"),
+    part(normalizeDepartments(e.departments), "部門"),
     e.level && e.level > 0 ? `${levelLabel(e.level)}` : "不限層級",
   ].join("｜");
 }

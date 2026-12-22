@@ -11,6 +11,8 @@ import {
   ENTRY_COLUMNS,
   contactItems,
   INDUSTRY_GROUPS,
+  groupKeys,
+  industryKey,
   type Contacts,
   type PublicProfile,
   type NetworkEntry,
@@ -56,7 +58,7 @@ function buildInviteMessage(senderName: string, code: string, link: string): str
   return [
     `${senderName} 邀請你加入 ExKey 關鍵人脈`,
     "",
-    "ExKey 是一個讓業務與廠商互相介紹人脈的平台：依產業、地區、部門、層級自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。",
+    "ExKey 是業務人員的人脈平台，會員互相介紹人脈：依產業、地區、部門、層級自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。",
     "",
     `用我的推薦碼註冊，我們各得 5 點信用點數（可用來連繫關鍵夥伴）`,
     `推薦碼：${code}`,
@@ -121,11 +123,17 @@ function InviteTextPanel({ text, onClose }: { text: string; onClose: () => void 
 }
 
 
-// ==================== 視覺元件 ====================
-
-function roleLabel(r: string): string {
-  return r === "sales" ? "業務" : r === "vendor" ? "廠商" : "業務 ＋ 廠商";
+// 「最近」：這位會員最後一次登錄人脈資料的時間，沒有就用加入時間
+function recency(r: { created_at: string; seeks: NetworkEntry[]; offers: NetworkEntry[] }): number {
+  let t = Date.parse(r.created_at) || 0;
+  for (const e of [...r.seeks, ...r.offers]) {
+    const x = Date.parse(e.created_at) || 0;
+    if (x > t) t = x;
+  }
+  return t;
 }
+
+// ==================== 視覺元件 ====================
 
 // 存摺列：一筆一筆列出地區、產業、部門、層級
 function Ledger({ rows }: { rows: DetailRow[] }) {
@@ -249,8 +257,6 @@ function MemberDetail({ p }: { p: Recommendation }) {
   return (
     <div className="mt-3 bg-purple-50 border border-purple-100 p-3 space-y-3">
       <dl className="grid grid-cols-[4.5em_1fr] gap-y-1.5 text-[13px]">
-        <dt className="text-gray-500">身份</dt>
-        <dd className="text-gray-900">{roleLabel(p.role)}</dd>
         <dt className="text-gray-500">公司</dt>
         <dd className="text-gray-900">{p.company || "未填寫"}</dd>
         <dt className="text-gray-500">自我介紹</dt>
@@ -406,12 +412,9 @@ export default function Discover() {
           } as Recommendation;
         })
         .filter((r): r is Recommendation => r !== null)
-        // 交叉媒合的（超級夥伴）排前面，再依媒合的總筆數
-        .sort(
-          (a, b) =>
-            Number(b.mutual) - Number(a.mutual) ||
-            b.toMeCount + b.fromMeCount - (a.toMeCount + a.fromMeCount)
-        )
+        // 排列演算法（2018 製作頁面匯整第 61 頁）：自動媒合、超級夥伴列表都是「最近」在前。
+        // 最近 = 這位會員最後一次登錄人脈資料（或加入）的時間。不再用媒合筆數排序
+        .sort((a, b) => recency(b) - recency(a))
       ;
 
       setRecommendations(scored);
@@ -477,7 +480,7 @@ export default function Discover() {
     if (industryFilter) {
       // 選母分類（值以 @ 開頭）就是底下任何一個子分類有媒合都算
       const wanted = industryFilter.startsWith("@")
-        ? INDUSTRY_GROUPS.find((g) => g.label === industryFilter.slice(1))?.items || []
+        ? groupKeys(INDUSTRY_GROUPS.find((g) => g.label === industryFilter.slice(1)) || { label: "", items: [] })
         : [industryFilter];
       const hit = [...r.toMe, ...r.fromMe].some((a) => a.industries.some((i) => wanted.includes(i)));
       if (!hit) return false;
@@ -682,7 +685,7 @@ export default function Discover() {
                   <optgroup key={g.label} label={g.label}>
                     {g.items.length > 1 && <option value={`@${g.label}`}>{g.label}（整類）</option>}
                     {g.items.map((i) => (
-                      <option key={i} value={i}>
+                      <option key={i} value={industryKey(g.label, i)}>
                         {i}
                       </option>
                     ))}
@@ -729,7 +732,7 @@ export default function Discover() {
               >
                 {top && (
                   <div className="bg-gold-600 text-purple-900 text-[11px] font-bold tracking-wide px-4 py-1.5">
-                    媒合筆數最多的一位
+                    最近登錄人脈資料的一位
                   </div>
                 )}
 
@@ -742,8 +745,7 @@ export default function Discover() {
                     <div className="flex-1 min-w-0 pt-0.5">
                       <div className="text-lg font-bold text-purple-900 truncate">{p.name}</div>
                       <div className="text-sm text-gray-500 truncate">
-                        {roleLabel(p.role)}
-                        {p.company ? `・${p.company}` : ""}
+                        {p.company || ""}
                       </div>
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {p.is_verified && (

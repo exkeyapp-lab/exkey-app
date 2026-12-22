@@ -2,14 +2,14 @@
 
 import Logo from "@/app/Logo";
 import GoogleSignInButton, { googleButtonConfigured } from "../GoogleSignInButton";
+import IndustryPicker from "../IndustryPicker";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import {
-  INDUSTRY_GROUPS,
-  toggleIndustryGroup,
   mergeContacts,
+  DEFAULT_ROLE,
   CONTACT_MAX,
   REGIONS,
   DEPARTMENTS,
@@ -29,7 +29,6 @@ const REF_KEY = "exkey_ref";
 const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 type StepKey =
-  | "role"
   | "basic"
   | "seek_industry"
   | "seek_region"
@@ -43,7 +42,6 @@ type StepKey =
   | "line_id";
 
 const BASE_STEPS: StepKey[] = [
-  "role",
   "basic",
   "seek_industry",
   "seek_region",
@@ -59,10 +57,9 @@ const OFFER_STEPS: StepKey[] = [
 ];
 const FINAL_STEPS: StepKey[] = ["line_id"];
 
-const EDIT_STEPS: StepKey[] = ["role", "basic", "line_id"];
+const EDIT_STEPS: StepKey[] = ["basic", "line_id"];
 
 const STEP_TITLES: Record<StepKey, string> = {
-  role: "選擇身份",
   basic: "基本資料",
   seek_industry: "找人脈：產業",
   seek_region: "找人脈：地區",
@@ -126,7 +123,7 @@ function DimensionPicker({
   onClear: () => void;
   onSet?: (next: string[]) => void;
   groups?: { label: string; regions: string[] }[];
-  sections?: { label: string; items: string[] }[];
+  sections?: boolean;
   extra?: React.ReactNode;
 }) {
   return (
@@ -155,59 +152,7 @@ function DimensionPicker({
         </div>
       )}
       {sections && onSet ? (
-        <div>
-          <button
-            onClick={onClear}
-            className={`px-4 py-2 rounded-full text-sm transition ${
-              selected.length === 0
-                ? "bg-purple-600 text-white"
-                : "bg-white border border-gray-200 text-gray-600 hover:border-purple-400"
-            }`}
-          >
-            不限
-          </button>
-          <div className="mt-4 space-y-4">
-            {sections.map((g) => {
-              const picked = g.items.filter((i) => selected.includes(i)).length;
-              const all = picked === g.items.length;
-              return (
-                <div key={g.label} className="border-l-4 border-purple-900 pl-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-sm font-bold text-purple-900">
-                      {g.label}
-                      {picked > 0 && <span className="ml-2 text-xs font-normal text-gray-500">已選 {picked}</span>}
-                    </div>
-                    {g.items.length > 1 && (
-                      <button
-                        onClick={() => onSet(toggleIndustryGroup(selected, g.items))}
-                        className={`px-3 py-1 text-xs border transition ${
-                          all ? "bg-gold-600 border-gold-600 text-purple-900 font-semibold" : "bg-white border-gold-400 text-gold-900"
-                        }`}
-                      >
-                        {all ? "取消整類" : "整類全選"}
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {g.items.map((opt) => (
-                      <button
-                        key={opt}
-                        onClick={() => onToggle(opt)}
-                        className={`px-3.5 py-1.5 rounded-full text-sm transition ${
-                          selected.includes(opt)
-                            ? "bg-purple-600 text-white"
-                            : "bg-white border border-gray-200 text-gray-600 hover:border-purple-400"
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <IndustryPicker selected={selected} onChange={onSet} />
       ) : (
       <div className="flex flex-wrap gap-2">
         <button
@@ -308,7 +253,7 @@ function NoteBox({
   return (
     <div className="mt-6 pt-6 border-t border-gray-100">
       <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-      <p className="text-xs text-gray-400 mb-2">選填。上面的選項不夠用時，這裡可以自由寫，其他會員看得到</p>
+      <p className="text-xs text-gray-400 mb-2">選填。上面的選項不夠用時，這裡可以自由寫，其他會員看得到。特別想找或特別熟的公司也可以寫在這裡，不要寫個人的姓名和聯絡方式</p>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -328,6 +273,7 @@ export default function Onboarding() {
   const router = useRouter();
   const supabase = createClient();
   const [data, setData] = useState<OnboardingData>(emptyOnboardingData());
+  const [keptRole, setKeptRole] = useState<Role>(DEFAULT_ROLE); // 身分不再讓會員選，編輯時沿用原本的值
   const [stepIndex, setStepIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -411,7 +357,6 @@ export default function Onboarding() {
     const p = full as Record<string, unknown>;
     setData((prev) => ({
       ...prev,
-      role: (p.role as Role) || "",
       name: (p.name as string) || "",
       company: (p.company as string) || "",
       bio: (p.bio as string) || "",
@@ -423,6 +368,7 @@ export default function Onboarding() {
       const merged = mergeContacts(c as Record<string, string | null>);
       if (merged) setData((prev) => ({ ...prev, line_id: merged }));
     }
+    setKeptRole((p.role as Role) || DEFAULT_ROLE);
     setAgreedTerms(true);
     setEditMode(true);
   }
@@ -480,7 +426,7 @@ export default function Onboarding() {
       company: d.company || null,
       bio: d.bio || null,
       line_id: d.line_id || null,
-      role: d.role,
+      role: DEFAULT_ROLE,
 
       seek_industries: d.seek.industries,
       seek_regions: d.seek.regions,
@@ -563,7 +509,7 @@ export default function Onboarding() {
     // 編輯模式：直接更新
     if (editMode) {
       const { error: err } = await supabase.rpc("update_my_basics", {
-        p: { name: data.name, company: data.company, bio: data.bio, line_id: data.line_id, role: data.role },
+        p: { name: data.name, company: data.company, bio: data.bio, line_id: data.line_id, role: keptRole },
       });
       if (err) {
         setError("儲存失敗：" + err.message);
@@ -744,7 +690,6 @@ export default function Onboarding() {
   }
 
   const nextDisabled =
-    (step === "role" && !data.role) ||
     (step === "basic" && !data.name.trim()) ||
     (step === "line_id" &&
       (!hasAnyContact(data) ||
@@ -845,7 +790,7 @@ export default function Onboarding() {
           <div className="ek-rich text-white rounded-2xl p-4 mb-5 overflow-hidden">
             <div className="text-xs text-purple-100 mb-1">你是透過朋友的邀請連結來的</div>
             <div className="text-sm leading-relaxed">
-              ExKey 幫業務與廠商自動媒合想認識的關鍵人，媒合後才取得聯絡方式。完成註冊，你和邀請你的朋友各得{" "}
+              ExKey 是業務人員的人脈平台，自動媒合你想認識的關鍵人，媒合後才取得聯絡方式。完成註冊，你和邀請你的朋友各得{" "}
               <span className="font-bold text-gold-400">5 點</span>。推薦碼已自動帶入：
               <span className="font-bold tracking-widest text-gold-400 ml-1">{referralCode}</span>
             </div>
@@ -872,33 +817,6 @@ export default function Onboarding() {
             />
           </div>
         </div>
-
-        {step === "role" && (
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-1">你的身份是？</h1>
-            <p className="text-sm text-gray-500 mb-6">選擇最符合你的角色，作為基本資料顯示</p>
-            <div className="space-y-3">
-              {[
-                { v: "sales", t: "業務代理", d: "我有客戶通路，想找好產品代理" },
-                { v: "vendor", t: "產品廠商", d: "我有產品，想找業務夥伴拓展市場" },
-                { v: "both", t: "兩者皆是", d: "我同時有產品也有通路" },
-              ].map((opt) => (
-                <button
-                  key={opt.v}
-                  onClick={() => setData({ ...data, role: opt.v as Role })}
-                  className={`w-full text-left p-4 rounded-xl border transition ${
-                    data.role === opt.v
-                      ? "border-purple-600 bg-purple-100"
-                      : "border-gray-200 bg-white hover:border-purple-400"
-                  }`}
-                >
-                  <div className="font-semibold text-gray-900">{opt.t}</div>
-                  <div className="text-sm text-gray-500">{opt.d}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {step === "basic" && (
           <div>
@@ -931,13 +849,7 @@ export default function Onboarding() {
                   type="text"
                   value={data.bio}
                   onChange={(e) => setData({ ...data, bio: e.target.value })}
-                  placeholder={
-                    data.role === "vendor"
-                      ? "例：精密零件廠，主力是 CNC 加工件與治具"
-                      : data.role === "both"
-                      ? "例：設備代理商，自有產品也代理他牌，竹科通路熟"
-                      : "例：10年半導體設備業務，竹科通路熟"
-                  }
+                  placeholder="例：10年半導體設備業務，竹科通路熟"
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-purple-600 outline-none"
                 />
               </div>
@@ -950,7 +862,7 @@ export default function Onboarding() {
             title="你想找的產業？"
             subtitle="想認識哪些產業的關鍵人？選「不限」等於所有產業"
             options={[]}
-            sections={INDUSTRY_GROUPS}
+            sections
             selected={data.seek.industries}
             onToggle={(v) => toggleSeek("industries", v)}
             onClear={() => setData((p) => ({ ...p, seek: { ...p.seek, industries: [] } }))}
@@ -996,7 +908,7 @@ export default function Onboarding() {
             extra={
               <NoteBox
                 label="找人脈，還想補充什麼？"
-                placeholder="例：想找竹科半導體廠的設備採購決策者，或能介紹科技廠總務的人"
+                placeholder="例：想找竹科半導體廠的設備採購決策者，特別是晶圓代工廠"
                 value={data.seek.note}
                 onChange={(v) => setData((p) => ({ ...p, seek: { ...p.seek, note: v } }))}
               />
@@ -1044,7 +956,7 @@ export default function Onboarding() {
             title="你能介紹的產業？"
             subtitle="你認識的關鍵人屬於哪些產業？不確定就選「不限」"
             options={[]}
-            sections={INDUSTRY_GROUPS}
+            sections
             selected={data.offer.industries}
             onToggle={(v) => toggleOffer("industries", v)}
             onClear={() => setData((p) => ({ ...p, offer: { ...p.offer, industries: [] } }))}
@@ -1090,7 +1002,7 @@ export default function Onboarding() {
             extra={
               <NoteBox
                 label="介紹人脈，一句話說明"
-                placeholder="例：認識幾位半導體廠採購課長與化工廠廠務經理（不用寫對方的名字）"
+                placeholder="例：認識幾家半導體封測廠的採購課長，合作方式可以面議（不用寫對方的名字）"
                 value={data.offer.note}
                 onChange={(v) => setData((p) => ({ ...p, offer: { ...p.offer, note: v } }))}
               />
@@ -1209,9 +1121,6 @@ export default function Onboarding() {
               <div className="font-semibold text-gray-900 mb-2">{data.name || "（未填名稱）"}</div>
               <div className="text-sm text-gray-500 mb-2">{data.company || "—"}</div>
               <div className="flex flex-wrap gap-1">
-                <span className="text-xs bg-purple-100 text-purple-900 px-2 py-1 rounded">
-                  {data.role === "sales" ? "業務" : data.role === "vendor" ? "廠商" : "兩者皆是"}
-                </span>
                 {!editMode && (
                   <>
                     <span className="text-xs bg-purple-100 text-purple-900 px-2 py-1 rounded">

@@ -110,10 +110,6 @@ interface MemberDetail {
   created_at?: string | null;
 }
 
-function roleText(r: string | null | undefined): string {
-  return r === "sales" ? "業務" : r === "vendor" ? "廠商" : r === "both" ? "業務兼廠商" : "";
-}
-
 function toEntry(e: AdminEntry): NetworkEntry {
   return {
     id: e.entry_id,
@@ -467,9 +463,6 @@ export default function Admin() {
                       <div>
                         <div className="text-sm font-medium text-gray-900">
                           {m.name}
-                          <span className="ml-2 text-xs text-gray-400">
-                            {m.role === "sales" ? "業務" : m.role === "vendor" ? "廠商" : "業務+廠商"}
-                          </span>
                         </div>
                         <div className="text-xs text-gray-500 mt-0.5">{m.email || "（未綁帳號）"}</div>
                         <div className="text-xs text-gray-400 mt-0.5">
@@ -572,12 +565,6 @@ export default function Admin() {
                               <span className="text-gray-400">公司：</span>
                               {m.company || "未填"}
                             </div>
-                            {roleText(m.role) && (
-                              <div>
-                                <span className="text-gray-400">身份：</span>
-                                {roleText(m.role)}
-                              </div>
-                            )}
                             <div>
                               <span className="text-gray-400">Email：</span>
                               {m.email || "未綁帳號"}

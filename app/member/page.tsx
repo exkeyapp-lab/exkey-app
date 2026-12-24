@@ -482,9 +482,9 @@ export default function Member() {
                             <div className="text-xs text-gray-400">（對方沒有留聯絡方式）</div>
                           ) : (
                             contactItems(u).map((c) => (
-                              <div key={c.label} className="flex items-center gap-2 text-xs">
+                              <div key={c.label} className="flex items-start gap-2 text-xs">
                                 <span className="text-gray-500 shrink-0">{c.label}</span>
-                                <span className="text-purple-600 font-medium truncate">{c.value}</span>
+                                <span className="text-purple-600 font-medium min-w-0 break-all whitespace-pre-wrap">{c.value}</span>
                                 <button
                                   onClick={async () => {
                                     try {

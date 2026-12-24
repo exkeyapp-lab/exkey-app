@@ -74,7 +74,8 @@ export default function IndustryPicker({
         </div>
       )}
 
-      <div className="mt-3 border border-gray-200 bg-white divide-y divide-gray-100">
+      {/* 72 個母分類放在固定高度的框裡捲動，頁面不會被拉得很長 */}
+      <div className="mt-3 border border-gray-200 bg-white divide-y divide-gray-100 max-h-80 overflow-y-auto">
         {visible.length === 0 && (
           <div className="p-4 text-sm text-gray-500">
             找不到「{q.trim()}」。換個字試試，或選最接近的一項，再到補充說明寫清楚。

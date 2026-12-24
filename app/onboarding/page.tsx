@@ -1056,6 +1056,20 @@ export default function Onboarding() {
               {!hasAnyContact(data) && <p className="text-xs text-gold-900 mt-2">請留下聯絡方式</p>}
             </div>
 
+            {!editMode && (
+              <label className="flex items-start gap-2 mt-4 text-xs text-gray-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agreedTerms}
+                  onChange={(e) => setAgreedTerms(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  我已閱讀並同意 <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-purple-600 underline">服務條款與隱私權政策</a>，瞭解本平台為資訊中介，會員間的聯繫與合作由雙方自行負責，且信用點數一經使用不予退費。
+                </span>
+              </label>
+            )}
+
             {!userId && !editMode && (
               <div className="mt-6 pt-6 border-t border-gray-100">
                 <p className="text-sm font-medium text-gray-700 mb-3">建立帳號，儲存你的檔案</p>
@@ -1070,7 +1084,7 @@ export default function Onboarding() {
                     />
                     <p className="text-xs text-gray-400 mt-2 text-center">
                       {!hasAnyContact(data) || !agreedTerms
-                        ? "先留聯絡方式、勾選下方同意條款，就能用 Google 建立帳號"
+                        ? "先留聯絡方式、勾選上方同意條款，就能用 Google 建立帳號"
                         : "用 Google 建立帳號會直接完成建檔"}
                     </p>
                     <div className="flex items-center gap-3 my-4 text-xs text-gray-400">
@@ -1133,20 +1147,6 @@ export default function Onboarding() {
                 )}
               </div>
             </div>
-
-            {!editMode && (
-              <label className="flex items-start gap-2 mt-4 text-xs text-gray-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={agreedTerms}
-                  onChange={(e) => setAgreedTerms(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  我已閱讀並同意 <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-purple-600 underline">服務條款與隱私權政策</a>，瞭解本平台為資訊中介，會員間的聯繫與合作由雙方自行負責，且信用點數一經使用不予退費。
-                </span>
-              </label>
-            )}
 
             {error && <p className="text-sm text-red-600 mt-3">{error}</p>}
           </div>

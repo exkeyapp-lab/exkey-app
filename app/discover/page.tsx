@@ -473,6 +473,17 @@ export default function Discover() {
     }
   }
 
+  // 產業篩選的選項：只列這批媒合結果裡真的有的產業。
+  // 超過 40 項（通常是有人選不限）就只列母分類，免得選單太長
+  const presentIndustries = new Set<string>();
+  for (const r of recommendations)
+    for (const a of [...r.toMe, ...r.fromMe]) for (const i of a.industries) presentIndustries.add(i);
+  const filterGroups = INDUSTRY_GROUPS.map((g) => ({
+    label: g.label,
+    items: g.items.filter((i) => presentIndustries.has(industryKey(g.label, i))),
+  })).filter((g) => g.items.length > 0);
+  const filterParentsOnly = presentIndustries.size > 40;
+
   // 套用篩選後要顯示的名單（最多 LIST_LIMIT 位）
   const filtered = recommendations.filter((r) => {
     if (filter === "mutual" && !r.mutual) return false;
@@ -681,16 +692,22 @@ export default function Discover() {
                 className="flex-1 text-sm border border-purple-100 bg-white px-2 py-1.5"
               >
                 <option value="">全部產業</option>
-                {INDUSTRY_GROUPS.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.items.length > 1 && <option value={`@${g.label}`}>{g.label}（整類）</option>}
-                    {g.items.map((i) => (
-                      <option key={i} value={industryKey(g.label, i)}>
-                        {i}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                {filterGroups.map((g) =>
+                  filterParentsOnly ? (
+                    <option key={g.label} value={`@${g.label}`}>
+                      {g.label}
+                    </option>
+                  ) : (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.items.length > 1 && <option value={`@${g.label}`}>{g.label}（整類）</option>}
+                      {g.items.map((i) => (
+                        <option key={i} value={industryKey(g.label, i)}>
+                          {i}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                )}
               </select>
             </div>
             <div className="mt-2 text-xs text-gray-500">
@@ -871,7 +888,7 @@ export default function Discover() {
                               <div key={c.label} className="flex items-center justify-between gap-3">
                                 <div className="min-w-0">
                                   <div className="text-[11px] text-purple-100">{c.label}</div>
-                                  <div className="font-bold text-gold-400 text-base truncate">{c.value}</div>
+                                  <div className="font-bold text-gold-400 text-base break-all whitespace-pre-wrap">{c.value}</div>
                                 </div>
                                 <button
                                   onClick={() => navigator.clipboard.writeText(c.value)}
